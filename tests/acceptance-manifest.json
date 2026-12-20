@@ -1,0 +1,890 @@
+[
+  {
+    "id": "ADM-01",
+    "source": "ADMIN_AND_MODERATION.md",
+    "requirement": "Student/unauthenticated/revoked admin routes denied, no role escalation or privileged data leak",
+    "status": "NOT_STARTED",
+    "tests": [],
+    "evidence": []
+  },
+  {
+    "id": "ADM-02",
+    "source": "ADMIN_AND_MODERATION.md",
+    "requirement": "Review valid exact pending revision; reject, revise/resubmit; visibility, reason, history and notification correct",
+    "status": "NOT_STARTED",
+    "tests": [],
+    "evidence": []
+  },
+  {
+    "id": "ADM-03",
+    "source": "ADMIN_AND_MODERATION.md",
+    "requirement": "Concurrent reviewers/seller edit or withdraw causes guarded stale conflict, no approval of wrong revision",
+    "status": "NOT_STARTED",
+    "tests": [],
+    "evidence": []
+  },
+  {
+    "id": "ADM-04",
+    "source": "ADMIN_AND_MODERATION.md",
+    "requirement": "Remove active/reserved/sold listing; hide, preserve claim/snapshot/completion, safe order review",
+    "status": "NOT_STARTED",
+    "tests": [],
+    "evidence": []
+  },
+  {
+    "id": "ADM-05",
+    "source": "ADMIN_AND_MODERATION.md",
+    "requirement": "Suspend student with active sessions/listings/orders; revoke/disconnect, no new purchases, related transactions reconciled",
+    "status": "NOT_STARTED",
+    "tests": [],
+    "evidence": []
+  },
+  {
+    "id": "ADM-06",
+    "source": "ADMIN_AND_MODERATION.md",
+    "requirement": "Restore eligible student only; no fake verification, old session, withdrawn/sold listing or privileged peer change",
+    "status": "NOT_STARTED",
+    "tests": [],
+    "evidence": []
+  },
+  {
+    "id": "ADM-07",
+    "source": "ADMIN_AND_MODERATION.md",
+    "requirement": "Valid report and unauthorized guessed target; idempotent retry, confidential evidence, no auto punishment",
+    "status": "NOT_STARTED",
+    "tests": [],
+    "evidence": []
+  },
+  {
+    "id": "ADM-08",
+    "source": "ADMIN_AND_MODERATION.md",
+    "requirement": "Claim/reassign/resolution races; current reviewer/version, real linked action, reason and safe notices",
+    "status": "NOT_STARTED",
+    "tests": [],
+    "evidence": []
+  },
+  {
+    "id": "ADM-09",
+    "source": "ADMIN_AND_MODERATION.md",
+    "requirement": "Remove specific reported message; redacted history, same sequence, correct unread, restricted evidence only",
+    "status": "NOT_STARTED",
+    "tests": [],
+    "evidence": []
+  },
+  {
+    "id": "ADM-10",
+    "source": "ADMIN_AND_MODERATION.md",
+    "requirement": "Test-payment mismatch, duplicate/delayed capture, uncertain expiry; trusted reconciliation, no fake mark-paid/live refund/payout or stolen claim",
+    "status": "NOT_STARTED",
+    "tests": [],
+    "evidence": []
+  },
+  {
+    "id": "ADM-11",
+    "source": "ADMIN_AND_MODERATION.md",
+    "requirement": "Valid reviewed retained-claim completion or documented safe non-fulfillment; required payment/handoff facts preserved",
+    "status": "NOT_STARTED",
+    "tests": [],
+    "evidence": []
+  },
+  {
+    "id": "ADM-12",
+    "source": "ADMIN_AND_MODERATION.md",
+    "requirement": "Unmatched verified webhook review and durable retry; no arbitrary order mapping or fake new order",
+    "status": "NOT_STARTED",
+    "tests": [],
+    "evidence": []
+  },
+  {
+    "id": "ADM-13",
+    "source": "ADMIN_AND_MODERATION.md",
+    "requirement": "Fixture-backed analytics with timezone/date/empty buckets and varying statuses; exact counts, simulated totals clearly separated",
+    "status": "NOT_STARTED",
+    "tests": [],
+    "evidence": []
+  },
+  {
+    "id": "ADM-14",
+    "source": "ADMIN_AND_MODERATION.md",
+    "requirement": "Duplicate admin submit, transaction failure, delivery retry; one valid decision, atomic audit, deduped notifications",
+    "status": "NOT_STARTED",
+    "tests": [],
+    "evidence": []
+  },
+  {
+    "id": "ADM-15",
+    "source": "ADMIN_AND_MODERATION.md",
+    "requirement": "Unauthorized report evidence/media/audit access denied; no private body/secrets in normal projections, no edit/delete logs",
+    "status": "NOT_STARTED",
+    "tests": [],
+    "evidence": []
+  },
+  {
+    "id": "API-01",
+    "source": "API_SPECIFICATION.md",
+    "requirement": "Register/verify/login/refresh/logout/reset with proper generic public errors, allowlisted college emails, session revocation and protected access enforcement.",
+    "status": "NOT_STARTED",
+    "tests": [],
+    "evidence": []
+  },
+  {
+    "id": "API-02",
+    "source": "API_SPECIFICATION.md",
+    "requirement": "Marketplace filters/sorts/cursors, invalid query rejection, contact consent, owner-only listing creation/edit/upload/submit/withdraw and admin exact-revision approval.",
+    "status": "NOT_STARTED",
+    "tests": [],
+    "evidence": []
+  },
+  {
+    "id": "API-03",
+    "source": "API_SPECIFICATION.md",
+    "requirement": "Wishlist idempotency and privacy, unavailable content redaction, profile-only writable fields.",
+    "status": "NOT_STARTED",
+    "tests": [],
+    "evidence": []
+  },
+  {
+    "id": "API-04",
+    "source": "API_SPECIFICATION.md",
+    "requirement": "Race reservations from two buyers; only one created claim; same idempotency key replays result; altered payload rejected; stale price/revision and self-purchase blocked.",
+    "status": "NOT_STARTED",
+    "tests": [],
+    "evidence": []
+  },
+  {
+    "id": "API-05",
+    "source": "API_SPECIFICATION.md",
+    "requirement": "Test checkout ready/processing, backend-verified success, invalid signature, provider mismatch, failed attempt, dismissal, expiry, duplicate/delayed webhook and late payment review; no live checkout.",
+    "status": "NOT_STARTED",
+    "tests": [],
+    "evidence": []
+  },
+  {
+    "id": "API-06",
+    "source": "API_SPECIFICATION.md",
+    "requirement": "Offline arrangement and separate party acknowledgments; both handoff confirmations required; no Razorpay calls for offline; unauthorized actor and duplicate transition blocked.",
+    "status": "NOT_STARTED",
+    "tests": [],
+    "evidence": []
+  },
+  {
+    "id": "API-07",
+    "source": "API_SPECIFICATION.md",
+    "requirement": "Persistent private chat via REST and Socket.IO with history/forward cursor recovery and deduped retry; room/participant access tested.",
+    "status": "NOT_STARTED",
+    "tests": [],
+    "evidence": []
+  },
+  {
+    "id": "API-08",
+    "source": "API_SPECIFICATION.md",
+    "requirement": "Reports, notifications/read states, real dashboard metrics; admin moderation, suspension/restoration, audit and order reconciliation with stale-version and role checks.",
+    "status": "NOT_STARTED",
+    "tests": [],
+    "evidence": []
+  },
+  {
+    "id": "API-09",
+    "source": "API_SPECIFICATION.md",
+    "requirement": "Direct ID substitution, mass-assignment fields, expired session, malformed payload, rate limits, safe projection/error/HTTP code assertions across all route modules.",
+    "status": "NOT_STARTED",
+    "tests": [],
+    "evidence": []
+  },
+  {
+    "id": "API-10",
+    "source": "API_SPECIFICATION.md",
+    "requirement": "API response schema contract tests; ensure request IDs, pagination, stable enums/amounts, no leaked secrets or raw Mongoose documents; actual frontend handles loading/errors/processing outcomes.",
+    "status": "NOT_STARTED",
+    "tests": [],
+    "evidence": []
+  },
+  {
+    "id": "SEC-01",
+    "source": "AUTHENTICATION_AND_SECURITY.md",
+    "requirement": "Foreign, deceptive suffix and unapproved-domain emails rejected; duplicate canonical identity blocked; pending/external/suspended user cannot enter marketplace; no public admin creation.",
+    "status": "NOT_STARTED",
+    "tests": [],
+    "evidence": []
+  },
+  {
+    "id": "SEC-02",
+    "source": "AUTHENTICATION_AND_SECURITY.md",
+    "requirement": "Verification single-use, purpose-bound and expiry checked even before TTL cleanup; resend supersedes; GET does not consume; unsolicited pending account cannot activate using link only; reset+new verification works.",
+    "status": "NOT_STARTED",
+    "tests": [],
+    "evidence": []
+  },
+  {
+    "id": "SEC-03",
+    "source": "AUTHENTICATION_AND_SECURITY.md",
+    "requirement": "Bcrypt hash and salt in DB only; longer-than-allowed byte input rejected; generic credential failures; blocked common passwords and throttling; no secret in logs, responses or mail metadata.",
+    "status": "NOT_STARTED",
+    "tests": [],
+    "evidence": []
+  },
+  {
+    "id": "SEC-04",
+    "source": "AUTHENTICATION_AND_SECURITY.md",
+    "requirement": "Correct JWT accepted; forged signature, wrong alg/issuer/audience/type, expired token, malformed required claims and refresh-as-access rejected; stale user/session/version denied.",
+    "status": "NOT_STARTED",
+    "tests": [],
+    "evidence": []
+  },
+  {
+    "id": "SEC-05",
+    "source": "AUTHENTICATION_AND_SECURITY.md",
+    "requirement": "Rotation replaces digest, previous-token race yields bounded 409, genuine stale replay revokes session, forged token does not revoke arbitrary sid; refresh response lost requires safe recovery.",
+    "status": "NOT_STARTED",
+    "tests": [],
+    "evidence": []
+  },
+  {
+    "id": "SEC-06",
+    "source": "AUTHENTICATION_AND_SECURITY.md",
+    "requirement": "Logout/password change/reset/suspension invalidate already issued access credentials and open sockets; restored account does not revive revoked sessions.",
+    "status": "NOT_STARTED",
+    "tests": [],
+    "evidence": []
+  },
+  {
+    "id": "SEC-07",
+    "source": "AUTHENTICATION_AND_SECURITY.md",
+    "requirement": "Cookie flags/path/origin/header validated; malicious-origin refresh/login/logout and CORS misuse rejected; frontend stores no raw token in persistent web storage; safe retry after refresh.",
+    "status": "NOT_STARTED",
+    "tests": [],
+    "evidence": []
+  },
+  {
+    "id": "SEC-08",
+    "source": "AUTHENTICATION_AND_SECURITY.md",
+    "requirement": "Cross-account order/wishlist/listing/messages/report/notification IDs blocked; ownership/role/mass-assignment/NoSQL input attempts rejected; admin report evidence minimal.",
+    "status": "NOT_STARTED",
+    "tests": [],
+    "evidence": []
+  },
+  {
+    "id": "SEC-09",
+    "source": "AUTHENTICATION_AND_SECURITY.md",
+    "requirement": "Stale moderation revision, competing reservation, duplicate handoff/checkout and suspension race maintain atomic listing/order/payment invariants; audit/outbox written once.",
+    "status": "NOT_STARTED",
+    "tests": [],
+    "evidence": []
+  },
+  {
+    "id": "SEC-10",
+    "source": "AUTHENTICATION_AND_SECURITY.md",
+    "requirement": "Invalid file types, forged content type, oversized/huge decoded image, arbitrary publicId and unauthorized upload/download denied; image metadata sanitized; no public access via unsigned media URL.",
+    "status": "NOT_STARTED",
+    "tests": [],
+    "evidence": []
+  },
+  {
+    "id": "SEC-11",
+    "source": "AUTHENTICATION_AND_SECURITY.md",
+    "requirement": "Untrusted socket Origin/session/room blocked; expiry/revocation disconnects; private realtime history/delivery protected; spam limits and reconnect recovery work.",
+    "status": "NOT_STARTED",
+    "tests": [],
+    "evidence": []
+  },
+  {
+    "id": "SEC-12",
+    "source": "AUTHENTICATION_AND_SECURITY.md",
+    "requirement": "Invalid provider signature/amount/order/currency and replayed/late events cannot falsely confirm; verified event durable and idempotent; no live credentials/charges/payouts enabled.",
+    "status": "NOT_STARTED",
+    "tests": [],
+    "evidence": []
+  },
+  {
+    "id": "SEC-13",
+    "source": "AUTHENTICATION_AND_SECURITY.md",
+    "requirement": "Real frontend tests render hostile listing/chat text inert; safe external links/CSP and test checkout function; private/no-store responses and redaction checked.",
+    "status": "NOT_STARTED",
+    "tests": [],
+    "evidence": []
+  },
+  {
+    "id": "SEC-14",
+    "source": "AUTHENTICATION_AND_SECURITY.md",
+    "requirement": "Deployment startup validates HTTPS/allowed origins/secrets/indexes; environment isolation, dependency/secret scans, backup restore and incident response verified; admin deployment access gate reviewed.",
+    "status": "NOT_STARTED",
+    "tests": [],
+    "evidence": []
+  },
+  {
+    "id": "DB-01",
+    "source": "DATABASE_DESIGN.md",
+    "requirement": "Duplicate normalized emails are rejected; student/admin enums strict; verification/reset challenges expire and consume once; revoked sessions denied regardless of TTL timing.",
+    "status": "NOT_STARTED",
+    "tests": [],
+    "evidence": []
+  },
+  {
+    "id": "DB-02",
+    "source": "DATABASE_DESIGN.md",
+    "requirement": "Draft validation differs from publication; invalid categories, price/condition/images rejected; moderation approval tied to exact revision; material edit removes visibility.",
+    "status": "NOT_STARTED",
+    "tests": [],
+    "evidence": []
+  },
+  {
+    "id": "DB-03",
+    "source": "DATABASE_DESIGN.md",
+    "requirement": "Wishlist pair, conversation pair and message retry IDs enforce uniqueness and correct scope; inaccessible data never leaks through lookups.",
+    "status": "NOT_STARTED",
+    "tests": [],
+    "evidence": []
+  },
+  {
+    "id": "DB-04",
+    "source": "DATABASE_DESIGN.md",
+    "requirement": "Parallel reserve attempts across distinct buyers yield one claim, one active order, and matching listing pointer; idempotent replay returns original result, altered digest conflicts.",
+    "status": "NOT_STARTED",
+    "tests": [],
+    "evidence": []
+  },
+  {
+    "id": "DB-05",
+    "source": "DATABASE_DESIGN.md",
+    "requirement": "Inject transaction failure after each write: no orphan order, listing claim, event, accepted payment or inconsistent state survives rollback. Test lost success response, commit retry and worker restart.",
+    "status": "NOT_STARTED",
+    "tests": [],
+    "evidence": []
+  },
+  {
+    "id": "DB-06",
+    "source": "DATABASE_DESIGN.md",
+    "requirement": "Expiry worker and checkout/verification races cannot double-sell; repeated expiry safe; late success after release stored and reviewed without stealing another claim.",
+    "status": "NOT_STARTED",
+    "tests": [],
+    "evidence": []
+  },
+  {
+    "id": "DB-07",
+    "source": "DATABASE_DESIGN.md",
+    "requirement": "Duplicate/out-of-order webhook and checkout events deduplicate; mismatched amount/order/currency and invalid signature never confirm. Multiple verified payment attempts cannot become accepted for one order.",
+    "status": "NOT_STARTED",
+    "tests": [],
+    "evidence": []
+  },
+  {
+    "id": "DB-08",
+    "source": "DATABASE_DESIGN.md",
+    "requirement": "Offline acknowledgments and handoff are attributed to correct actors, confirmed once, and complete at most one sale; no provider checkout record for OFFLINE.",
+    "status": "NOT_STARTED",
+    "tests": [],
+    "evidence": []
+  },
+  {
+    "id": "DB-09",
+    "source": "DATABASE_DESIGN.md",
+    "requirement": "Suspension, moderation and seller edit/withdraw racing with reservation/completion preserve eligibility, exclusivity, and durable history.",
+    "status": "NOT_STARTED",
+    "tests": [],
+    "evidence": []
+  },
+  {
+    "id": "DB-10",
+    "source": "DATABASE_DESIGN.md",
+    "requirement": "Outbox/inbox recovery, lease timeout and repeated delivery preserve one notification/business event per deduplication key; message history survives reconnect.",
+    "status": "NOT_STARTED",
+    "tests": [],
+    "evidence": []
+  },
+  {
+    "id": "DB-11",
+    "source": "DATABASE_DESIGN.md",
+    "requirement": "Analytics computed from fixture-backed data match counts and avoid mixing TEST and offline totals; protected fields omitted in projections.",
+    "status": "NOT_STARTED",
+    "tests": [],
+    "evidence": []
+  },
+  {
+    "id": "DB-12",
+    "source": "DATABASE_DESIGN.md",
+    "requirement": "Fresh environment bootstraps all critical named indexes and seeded taxonomy; integration tests run against a transaction-capable DB; backup/restore retains claims, payments, audit and referential integrity.",
+    "status": "NOT_STARTED",
+    "tests": [],
+    "evidence": []
+  },
+  {
+    "id": "DEP-01",
+    "source": "DEPLOYMENT_AND_ENVIRONMENT.md",
+    "requirement": "Clean checkout with pinned runtime and lockfile starts local replica set, actual indexes/seeds and API/SPA/socket through proxy; no default admin or destructive pilot command",
+    "status": "NOT_STARTED",
+    "tests": [],
+    "evidence": []
+  },
+  {
+    "id": "DEP-02",
+    "source": "DEPLOYMENT_AND_ENVIRONMENT.md",
+    "requirement": "Separate dev/CI/staging/pilot data/credentials/hosts; no secrets in Git/Vite bundle/CI artifacts",
+    "status": "NOT_STARTED",
+    "tests": [],
+    "evidence": []
+  },
+  {
+    "id": "DEP-03",
+    "source": "DEPLOYMENT_AND_ENVIRONMENT.md",
+    "requirement": "Required config validation; live/missing/wrong test config cannot launch actual payment; provider outage safe feature degradation",
+    "status": "NOT_STARTED",
+    "tests": [],
+    "evidence": []
+  },
+  {
+    "id": "DEP-04",
+    "source": "DEPLOYMENT_AND_ENVIRONMENT.md",
+    "requirement": "Restricted Atlas users and network/TLS, transaction capability, versioned idempotent bootstrap and migration/rollback rehearsal",
+    "status": "NOT_STARTED",
+    "tests": [],
+    "evidence": []
+  },
+  {
+    "id": "DEP-05",
+    "source": "DEPLOYMENT_AND_ENVIRONMENT.md",
+    "requirement": "Same-origin HTTPS, secure cookie/CSRF/CORS, deep links, no API SPA rewrite, raw signature preserved and WSS/polling heartbeat works",
+    "status": "NOT_STARTED",
+    "tests": [],
+    "evidence": []
+  },
+  {
+    "id": "DEP-06",
+    "source": "DEPLOYMENT_AND_ENVIRONMENT.md",
+    "requirement": "Actual staging Razorpay test success/failure/webhook + private Cloudinary + approved SMTP qualification; no real money, public private image or verification bypass",
+    "status": "NOT_STARTED",
+    "tests": [],
+    "evidence": []
+  },
+  {
+    "id": "DEP-07",
+    "source": "DEPLOYMENT_AND_ENVIRONMENT.md",
+    "requirement": "Graceful and crash restart during checkout/expiry/webhook/outbox/message; durable recovery and no double claim or lost state",
+    "status": "NOT_STARTED",
+    "tests": [],
+    "evidence": []
+  },
+  {
+    "id": "DEP-08",
+    "source": "DEPLOYMENT_AND_ENVIRONMENT.md",
+    "requirement": "CI full File 13 evidence + 99-ID manifest, build/artifact identity, approved staging promotion and restricted environment secrets",
+    "status": "NOT_STARTED",
+    "tests": [],
+    "evidence": []
+  },
+  {
+    "id": "DEP-09",
+    "source": "DEPLOYMENT_AND_ENVIRONMENT.md",
+    "requirement": "Protected monitoring/alerts, redacted logs, actionable dead-letter/integrity review, no arbitrary debug/replay",
+    "status": "NOT_STARTED",
+    "tests": [],
+    "evidence": []
+  },
+  {
+    "id": "DEP-10",
+    "source": "DEPLOYMENT_AND_ENVIRONMENT.md",
+    "requirement": "Verified backup frequency/retention and isolated restore drill incl assets/session revocation/late test reconciliation; measured RPO/RTO; rollback exercise",
+    "status": "NOT_STARTED",
+    "tests": [],
+    "evidence": []
+  },
+  {
+    "id": "DEP-11",
+    "source": "DEPLOYMENT_AND_ENVIRONMENT.md",
+    "requirement": "Confirmed college eligibility/domain, moderation/privacy/support policy, approved admin MFA gate and rollout authorization for campus users",
+    "status": "NOT_STARTED",
+    "tests": [],
+    "evidence": []
+  },
+  {
+    "id": "DEP-12",
+    "source": "DEPLOYMENT_AND_ENVIRONMENT.md",
+    "requirement": "Post-release actual smoke and status/evidence recorded, test-mode labels unchanged, offline flow works and operator can safely contain failure",
+    "status": "NOT_STARTED",
+    "tests": [],
+    "evidence": []
+  },
+  {
+    "id": "PAY-01",
+    "source": "PAYMENT_INTEGRATION.md",
+    "requirement": "Missing/live/wrong test config, test-only startup: Checkout unavailable/fail readiness; no live request, secret or toggle reachable",
+    "status": "NOT_STARTED",
+    "tests": [],
+    "evidence": []
+  },
+  {
+    "id": "PAY-02",
+    "source": "PAYMENT_INTEGRATION.md",
+    "requirement": "Valid eligible reservation and create checkout: Amount in paise from snapshot; two concurrent requests map one provider order and receipt",
+    "status": "NOT_STARTED",
+    "tests": [],
+    "evidence": []
+  },
+  {
+    "id": "PAY-03",
+    "source": "PAYMENT_INTEGRATION.md",
+    "requirement": "Timeout or crash after provider create before local save: Durable UNCERTAIN recovered by receipt; no duplicate ambiguous create or wrong ID adoption",
+    "status": "NOT_STARTED",
+    "tests": [],
+    "evidence": []
+  },
+  {
+    "id": "PAY-04",
+    "source": "PAYMENT_INTEGRATION.md",
+    "requirement": "Actual successful test checkout: Valid signature plus captured matching provider facts -> one accepted attempt, confirmed order, retained item claim",
+    "status": "NOT_STARTED",
+    "tests": [],
+    "evidence": []
+  },
+  {
+    "id": "PAY-05",
+    "source": "PAYMENT_INTEGRATION.md",
+    "requirement": "Authorized only, delayed capture, missing handler/tab close: Pending until trusted capture; webhook/reconciler can confirm independently; no fake success",
+    "status": "NOT_STARTED",
+    "tests": [],
+    "evidence": []
+  },
+  {
+    "id": "PAY-06",
+    "source": "PAYMENT_INTEGRATION.md",
+    "requirement": "Invalid/malformed signature, tampered submitted provider order: Reject verification; no accepted test payment/state mutation",
+    "status": "NOT_STARTED",
+    "tests": [],
+    "evidence": []
+  },
+  {
+    "id": "PAY-07",
+    "source": "PAYMENT_INTEGRATION.md",
+    "requirement": "Mismatched payment ID/order/receipt/amount/currency, partial or refunded state: Never accept; preserve facts and review",
+    "status": "NOT_STARTED",
+    "tests": [],
+    "evidence": []
+  },
+  {
+    "id": "PAY-08",
+    "source": "PAYMENT_INTEGRATION.md",
+    "requirement": "Actual test provider failed attempt, retry allowed: TEST_FAILED based on trusted facts; valid retry reuses provider order, no new internal order",
+    "status": "NOT_STARTED",
+    "tests": [],
+    "evidence": []
+  },
+  {
+    "id": "PAY-09",
+    "source": "PAYMENT_INTEGRATION.md",
+    "requirement": "Checkout modal dismissal/client failure: Record event only; no forced failure or cancellation; authoritative reload/reconcile",
+    "status": "NOT_STARTED",
+    "tests": [],
+    "evidence": []
+  },
+  {
+    "id": "PAY-10",
+    "source": "PAYMENT_INTEGRATION.md",
+    "requirement": "Real test signed webhook, tampered raw body, incorrect secret: Legitimate event durable and processed; invalid rejected; raw-body fixture verifies original bytes",
+    "status": "NOT_STARTED",
+    "tests": [],
+    "evidence": []
+  },
+  {
+    "id": "PAY-11",
+    "source": "PAYMENT_INTEGRATION.md",
+    "requirement": "Webhook replay and distinct event types for same attempt: Same event no-op; distinct event reconciled without duplicate acceptance/order/event/notification",
+    "status": "NOT_STARTED",
+    "tests": [],
+    "evidence": []
+  },
+  {
+    "id": "PAY-12",
+    "source": "PAYMENT_INTEGRATION.md",
+    "requirement": "Out-of-order capture/authorized/failure events and lost webhook: No regression of capture; trusted fetch/reconciliation restores authoritative state",
+    "status": "NOT_STARTED",
+    "tests": [],
+    "evidence": []
+  },
+  {
+    "id": "PAY-13",
+    "source": "PAYMENT_INTEGRATION.md",
+    "requirement": "Two verified candidate attempts/concurrent verification workers: At most one accepted attempt; extra conflicting success retained for review",
+    "status": "NOT_STARTED",
+    "tests": [],
+    "evidence": []
+  },
+  {
+    "id": "PAY-14",
+    "source": "PAYMENT_INTEGRATION.md",
+    "requirement": "Webhook persistence failure, processing crash, lease expiry: No false acknowledged receipt; retry recovers; transaction/outbox business effect once",
+    "status": "NOT_STARTED",
+    "tests": [],
+    "evidence": []
+  },
+  {
+    "id": "PAY-15",
+    "source": "PAYMENT_INTEGRATION.md",
+    "requirement": "Cancel/expire before provider order, ready no attempt, terminal failed attempt: Safe close/release only after checks; no deletion; eligible listing available",
+    "status": "NOT_STARTED",
+    "tests": [],
+    "evidence": []
+  },
+  {
+    "id": "PAY-16",
+    "source": "PAYMENT_INTEGRATION.md",
+    "requirement": "Pending/uncertain checkout expiry or cancellation: Stop new checkout; hold until reconciliation or visible review; no double sale",
+    "status": "NOT_STARTED",
+    "tests": [],
+    "evidence": []
+  },
+  {
+    "id": "PAY-17",
+    "source": "PAYMENT_INTEGRATION.md",
+    "requirement": "Close intent vs captured verification race; late success after release/new reservation: Guarded ordering; late payment never takes new buyer claim; review/evidence persisted",
+    "status": "NOT_STARTED",
+    "tests": [],
+    "evidence": []
+  },
+  {
+    "id": "PAY-18",
+    "source": "PAYMENT_INTEGRATION.md",
+    "requirement": "Offline arrangement, buyer/seller acknowledgment, both handoff confirmations: No provider API call/checkout; correct independent statuses, order completed/listing sold once",
+    "status": "NOT_STARTED",
+    "tests": [],
+    "evidence": []
+  },
+  {
+    "id": "PAY-19",
+    "source": "PAYMENT_INTEGRATION.md",
+    "requirement": "Unauthorized buyer/seller/admin actions; contested handoff: 403/404/409 as appropriate; no arbitrary confirmation, actor spoof, payout/refund or state overwrite",
+    "status": "NOT_STARTED",
+    "tests": [],
+    "evidence": []
+  },
+  {
+    "id": "PAY-20",
+    "source": "PAYMENT_INTEGRATION.md",
+    "requirement": "Live-key scan, front-end labels, admin analytics and notification retries: Explicit test labels, no actual settlement claims, simulated totals deduped, no secrets/card data leaked",
+    "status": "NOT_STARTED",
+    "tests": [],
+    "evidence": []
+  },
+  {
+    "id": "INT-01",
+    "source": "REALTIME_AND_EXTERNAL_INTEGRATIONS.md",
+    "requirement": "Untrusted origin/invalid JWT/guessed room denied, active session and ownership enforced.",
+    "status": "NOT_STARTED",
+    "tests": [],
+    "evidence": []
+  },
+  {
+    "id": "INT-02",
+    "source": "REALTIME_AND_EXTERNAL_INTEGRATIONS.md",
+    "requirement": "Persistent chat with same retry ID from REST/socket results in one Message; changed content conflicts.",
+    "status": "NOT_STARTED",
+    "tests": [],
+    "evidence": []
+  },
+  {
+    "id": "INT-03",
+    "source": "REALTIME_AND_EXTERNAL_INTEGRATIONS.md",
+    "requirement": "Concurrent send/rollback/out-of-order worker emits produce contiguous committed sequence; UI dedupes and sorts.",
+    "status": "NOT_STARTED",
+    "tests": [],
+    "evidence": []
+  },
+  {
+    "id": "INT-04",
+    "source": "REALTIME_AND_EXTERNAL_INTEGRATIONS.md",
+    "requirement": "Lost ack, retry, disconnect and process restart recover message; no fake saved/delivered state.",
+    "status": "NOT_STARTED",
+    "tests": [],
+    "evidence": []
+  },
+  {
+    "id": "INT-05",
+    "source": "REALTIME_AND_EXTERNAL_INTEGRATIONS.md",
+    "requirement": "Join/history race and reconnect after missed events recover every authorized message through sequence and cursor.",
+    "status": "NOT_STARTED",
+    "tests": [],
+    "evidence": []
+  },
+  {
+    "id": "INT-06",
+    "source": "REALTIME_AND_EXTERNAL_INTEGRATIONS.md",
+    "requirement": "Read cursor cannot regress across tabs; count incoming visible messages only; redacted messages and private unread state respected.",
+    "status": "NOT_STARTED",
+    "tests": [],
+    "evidence": []
+  },
+  {
+    "id": "INT-07",
+    "source": "REALTIME_AND_EXTERNAL_INTEGRATIONS.md",
+    "requirement": "Logout, password reset, suspension, access expiry disconnect or block existing sockets and outbound events.",
+    "status": "NOT_STARTED",
+    "tests": [],
+    "evidence": []
+  },
+  {
+    "id": "INT-08",
+    "source": "REALTIME_AND_EXTERNAL_INTEGRATIONS.md",
+    "requirement": "Outbox crash/retry creates notification once per dedupe key; intended recipient and authoritative order/listing refetch.",
+    "status": "NOT_STARTED",
+    "tests": [],
+    "evidence": []
+  },
+  {
+    "id": "INT-09",
+    "source": "REALTIME_AND_EXTERNAL_INTEGRATIONS.md",
+    "requirement": "Actual test email verification/reset, resend, expiry and temporary failure; encrypted payload, no plaintext token/log leak or bypass.",
+    "status": "NOT_STARTED",
+    "tests": [],
+    "evidence": []
+  },
+  {
+    "id": "INT-10",
+    "source": "REALTIME_AND_EXTERNAL_INTEGRATIONS.md",
+    "requirement": "Valid upload/preview/reorder/removal/avatar replacement; guarded revision and retained snapshot availability.",
+    "status": "NOT_STARTED",
+    "tests": [],
+    "evidence": []
+  },
+  {
+    "id": "INT-11",
+    "source": "REALTIME_AND_EXTERNAL_INTEGRATIONS.md",
+    "requirement": "Forged MIME, SVG, oversized/huge image, unauthorized ID/URL and racing listing reservation rejected safely.",
+    "status": "NOT_STARTED",
+    "tests": [],
+    "evidence": []
+  },
+  {
+    "id": "INT-12",
+    "source": "REALTIME_AND_EXTERNAL_INTEGRATIONS.md",
+    "requirement": "Provider upload response loss, duplicate request and worker restart recover one attachment and eligible cleanup; no arbitrary deletion.",
+    "status": "NOT_STARTED",
+    "tests": [],
+    "evidence": []
+  },
+  {
+    "id": "INT-13",
+    "source": "REALTIME_AND_EXTERNAL_INTEGRATIONS.md",
+    "requirement": "Unsigned original/derived asset denied; wrong user/order unauthorized; authorized proxy/approved expiring delivery works; logout clears client objects.",
+    "status": "NOT_STARTED",
+    "tests": [],
+    "evidence": []
+  },
+  {
+    "id": "INT-14",
+    "source": "REALTIME_AND_EXTERNAL_INTEGRATIONS.md",
+    "requirement": "Consent opt-in/out enforced for valid WhatsApp/email links, explicit user-open and no automatic send/order/payment side effect.",
+    "status": "NOT_STARTED",
+    "tests": [],
+    "evidence": []
+  },
+  {
+    "id": "INT-15",
+    "source": "REALTIME_AND_EXTERNAL_INTEGRATIONS.md",
+    "requirement": "Socket/provider outages and dead-letter recovery produce error/retry feedback, durable state and no fake successful response.",
+    "status": "NOT_STARTED",
+    "tests": [],
+    "evidence": []
+  },
+  {
+    "id": "INT-16",
+    "source": "REALTIME_AND_EXTERNAL_INTEGRATIONS.md",
+    "requirement": "Verified test payment updates only after committed File 10 state; repeated/forged client socket signals cannot confirm order or imply live settlement.",
+    "status": "NOT_STARTED",
+    "tests": [],
+    "evidence": []
+  },
+  {
+    "id": "E2E-01",
+    "source": "USER_WORKFLOWS.md",
+    "requirement": "Register, verify, log in, logout, recover password: Verified student obtains and loses authorized access correctly; external/unverified users blocked.",
+    "status": "NOT_STARTED",
+    "tests": [],
+    "evidence": []
+  },
+  {
+    "id": "E2E-02",
+    "source": "USER_WORKFLOWS.md",
+    "requirement": "Create draft, submit, reject, revise, approve and edit: Listing appears in correct states and search only when eligible; unauthorized edits blocked.",
+    "status": "NOT_STARTED",
+    "tests": [],
+    "evidence": []
+  },
+  {
+    "id": "E2E-03",
+    "source": "USER_WORKFLOWS.md",
+    "requirement": "Search, filter, sort, paginate, wishlist and remove: Accurate discovery and persistent private wishlist; stale/unavailable items cannot be bought.",
+    "status": "NOT_STARTED",
+    "tests": [],
+    "evidence": []
+  },
+  {
+    "id": "E2E-04",
+    "source": "USER_WORKFLOWS.md",
+    "requirement": "Concurrent reservations, retry, expiry and cancellation: Single exclusive claim; eligible listing safely available after release; no duplicate order.",
+    "status": "NOT_STARTED",
+    "tests": [],
+    "evidence": []
+  },
+  {
+    "id": "E2E-05",
+    "source": "USER_WORKFLOWS.md",
+    "requirement": "Valid test checkout and handoff: Verified test payment, one confirmed order, both handoff acknowledgments and listing SOLD.",
+    "status": "NOT_STARTED",
+    "tests": [],
+    "evidence": []
+  },
+  {
+    "id": "E2E-06",
+    "source": "USER_WORKFLOWS.md",
+    "requirement": "Failed, dismissed, delayed, duplicated or invalid-signature payment: No false success or duplicate transition; retry/reconciliation/review works and late success cannot steal a reallocated item.",
+    "status": "NOT_STARTED",
+    "tests": [],
+    "evidence": []
+  },
+  {
+    "id": "E2E-07",
+    "source": "USER_WORKFLOWS.md",
+    "requirement": "Offline arrangement, direct-payment acknowledgments and handoff: No online-charge API invocation; separate acknowledgment and completion records.",
+    "status": "NOT_STARTED",
+    "tests": [],
+    "evidence": []
+  },
+  {
+    "id": "E2E-08",
+    "source": "USER_WORKFLOWS.md",
+    "requirement": "Realtime chat, reconnect, external contact and notifications: Persistent private messages, missed-event recovery, unread state and consent-based contact.",
+    "status": "NOT_STARTED",
+    "tests": [],
+    "evidence": []
+  },
+  {
+    "id": "E2E-09",
+    "source": "USER_WORKFLOWS.md",
+    "requirement": "Report, moderate listing, suspend user, review transaction: Audit trail and appropriate notices; access revoked and linked orders handled coherently.",
+    "status": "NOT_STARTED",
+    "tests": [],
+    "evidence": []
+  },
+  {
+    "id": "E2E-10",
+    "source": "USER_WORKFLOWS.md",
+    "requirement": "Cross-account access and role escalation attempts: Unauthorized direct API and socket operations are denied; public registration cannot grant admin.",
+    "status": "NOT_STARTED",
+    "tests": [],
+    "evidence": []
+  },
+  {
+    "id": "E2E-11",
+    "source": "USER_WORKFLOWS.md",
+    "requirement": "Refresh/click twice/network interruption during critical actions: Durable state recovers; no duplicate reservations, payments, messages or notifications.",
+    "status": "NOT_STARTED",
+    "tests": [],
+    "evidence": []
+  },
+  {
+    "id": "E2E-12",
+    "source": "USER_WORKFLOWS.md",
+    "requirement": "Test-mode configuration and analytics: Live payment activation unavailable; simulated totals clearly labeled; admin metrics match database state.",
+    "status": "NOT_STARTED",
+    "tests": [],
+    "evidence": []
+  }
+]

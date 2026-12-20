@@ -1,0 +1,16 @@
+**
+!package.json
+!package-lock.json
+!.npmrc
+!server/
+!server/package.json
+!server/src/
+!server/src/**
+!client/
+!client/index.html
+!client/package.json
+!client/src/
+!client/src/**
+!client/vite.config.js
+!deploy/
+!deploy/nginx.conf

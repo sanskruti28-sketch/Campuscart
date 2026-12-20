@@ -1,0 +1,169 @@
+@import 'tailwindcss';
+@theme {
+  --color-brand: #184738;
+  --color-paper: #f7f7ef;
+}
+:root {
+  font-family: system-ui, sans-serif;
+  background: var(--color-paper);
+  color: #182a23;
+}
+header,
+main,
+footer {
+  width: min(100% - 2rem, 70rem);
+  margin: auto;
+}
+header,
+footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+  padding: 1.25rem 0;
+}
+header {
+  border-bottom: 1px solid #bac7b8;
+}
+header strong {
+  font-size: 1.5rem;
+  letter-spacing: -0.05em;
+}
+main {
+  padding-block: clamp(3rem, 8vw, 7rem);
+}
+.eyebrow {
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+h1 {
+  font-size: clamp(2.8rem, 7vw, 6rem);
+  line-height: 1.02;
+  letter-spacing: -0.06em;
+  font-weight: 700;
+  margin: 1.25rem 0;
+}
+.intro {
+  max-width: 38rem;
+  font-size: 1.25rem;
+  color: #41564a;
+}
+section {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: 1.5rem;
+  margin-top: 3rem;
+}
+article {
+  border-top: 2px solid var(--color-brand);
+  padding-top: 1rem;
+}
+article span {
+  color: #516454;
+}
+h2 {
+  font-size: 1.3rem;
+  font-weight: 650;
+  margin: 0.5rem 0;
+}
+footer {
+  border-top: 1px solid #bac7b8;
+  font-size: 0.9rem;
+}
+aside {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+button {
+  cursor: pointer;
+  min-height: 44px;
+  text-decoration: underline;
+}
+:focus-visible {
+  outline: 3px solid #366a9a;
+  outline-offset: 3px;
+}
+nav {
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+  flex-wrap: wrap;
+  margin: 1.5rem 0;
+}
+a {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.primary {
+  background: var(--color-brand);
+  color: white;
+  padding: 0.75rem 1rem;
+  border-radius: 0.4rem;
+  text-decoration: none;
+  font-weight: 650;
+}
+.account {
+  max-width: 32rem;
+}
+.account h1 {
+  font-size: clamp(2rem, 5vw, 3.5rem);
+}
+form {
+  display: grid;
+  gap: 1rem;
+  margin-block: 1.5rem;
+}
+label {
+  display: grid;
+  gap: 0.4rem;
+  font-weight: 600;
+}
+input {
+  min-height: 44px;
+  background: white;
+  border: 1px solid #758678;
+  padding: 0.5rem;
+  border-radius: 0.3rem;
+}
+input[type='checkbox'] {
+  justify-self: start;
+  min-width: 24px;
+}
+.workspace {
+  padding-block: 1rem 4rem;
+}
+.workspace h1 {
+  font-size: clamp(2.1rem, 5vw, 3.75rem);
+}
+.workspace form:not(.filters) {
+  max-width: 34rem;
+}
+select,
+textarea {
+  border: 1px solid #758678;
+  background: white;
+  padding: 0.6rem;
+  border-radius: 0.3rem;
+  min-height: 44px;
+  max-width: 100%;
+}
+.filters {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+}
+.photo {
+  width: 100%;
+  aspect-ratio: 4/3;
+  object-fit: contain;
+  background: #e4e8db;
+  max-height: 22rem;
+}
+.empty {
+  display: grid;
+  place-items: center;
+  color: #425746;
+}

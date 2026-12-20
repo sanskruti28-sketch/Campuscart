@@ -1,0 +1,1944 @@
+{
+  "info": {
+    "name": "Campus Cart — closed test API",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "auth",
+      "item": [
+        {
+          "name": "POST /auth/register",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/auth/register",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "description": "name, email, password, passwordConfirmation, acceptTerms=true",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Synthetic Student\",\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\",\n  \"passwordConfirmation\": \"{{password}}\",\n  \"acceptTerms\": true\n}"
+            }
+          }
+        },
+        {
+          "name": "POST /auth/verify-email",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/auth/verify-email",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "description": "token",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"token\": \"{{challenge}}\",\n  \"password\": \"{{password}}\"\n}"
+            }
+          }
+        },
+        {
+          "name": "POST /auth/resend-verification",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/auth/resend-verification",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "description": "email",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{email}}\"\n}"
+            }
+          }
+        },
+        {
+          "name": "POST /auth/login",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/auth/login",
+            "header": [
+              {
+                "key": "Origin",
+                "value": "{{origin}}"
+              },
+              {
+                "key": "X-CSRF-Protection",
+                "value": "1"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "description": "email, password",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) pm.environment.set('accessToken', pm.response.json().data.accessToken);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /auth/refresh",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/auth/refresh",
+            "header": [
+              {
+                "key": "Origin",
+                "value": "{{origin}}"
+              },
+              {
+                "key": "X-CSRF-Protection",
+                "value": "1"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "description": "empty",
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) pm.environment.set('accessToken', pm.response.json().data.accessToken);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /auth/logout",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/auth/logout",
+            "header": [
+              {
+                "key": "Origin",
+                "value": "{{origin}}"
+              },
+              {
+                "key": "X-CSRF-Protection",
+                "value": "1"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "description": "empty",
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            }
+          }
+        },
+        {
+          "name": "POST /auth/forgot-password",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/auth/forgot-password",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "description": "email",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{email}}\"\n}"
+            }
+          }
+        },
+        {
+          "name": "POST /auth/reset-password",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/auth/reset-password",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "description": "token, password, passwordConfirmation",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"token\": \"{{challenge}}\",\n  \"password\": \"{{newPassword}}\",\n  \"passwordConfirmation\": \"{{newPassword}}\"\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "me",
+      "item": [
+        {
+          "name": "GET /me",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/me",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "description": "—"
+          }
+        },
+        {
+          "name": "PATCH /me",
+          "request": {
+            "method": "PATCH",
+            "url": "{{baseUrl}}/me",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{retryKey}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "description": "Allowlisted name, profile {department?,year?,bio?}, contact {whatsappEnabled?,whatsappNumber?,emailContactEnabled?}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Synthetic Student\",\n  \"profile\": {\n    \"department\": \"Engineering\"\n  },\n  \"contact\": {\n    \"emailContactEnabled\": false,\n    \"whatsappEnabled\": false\n  }\n}"
+            }
+          }
+        },
+        {
+          "name": "PUT /me/avatar",
+          "request": {
+            "method": "PUT",
+            "url": "{{baseUrl}}/me/avatar",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{retryKey}}"
+              }
+            ],
+            "description": "multipart field image",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "image",
+                  "type": "file",
+                  "src": []
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "DELETE /me/avatar",
+          "request": {
+            "method": "DELETE",
+            "url": "{{baseUrl}}/me/avatar",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "description": "—"
+          }
+        },
+        {
+          "name": "POST /me/change-password",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/me/change-password",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{retryKey}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "description": "currentPassword, password, passwordConfirmation",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"currentPassword\": \"{{password}}\",\n  \"password\": \"{{newPassword}}\",\n  \"passwordConfirmation\": \"{{newPassword}}\"\n}"
+            }
+          }
+        },
+        {
+          "name": "GET /me/listings",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/me/listings",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "description": "status?, cursor?, limit?"
+          }
+        },
+        {
+          "name": "GET /me/listings/:listingId/reviews",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/me/listings/{{listingId}}/reviews",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "description": "cursor?, limit?"
+          }
+        },
+        {
+          "name": "GET /me/wishlist",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/me/wishlist",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "description": "cursor?, limit?"
+          }
+        },
+        {
+          "name": "PUT /me/wishlist/:listingId",
+          "request": {
+            "method": "PUT",
+            "url": "{{baseUrl}}/me/wishlist/{{listingId}}",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{retryKey}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "description": "empty",
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            }
+          }
+        },
+        {
+          "name": "DELETE /me/wishlist/:listingId",
+          "request": {
+            "method": "DELETE",
+            "url": "{{baseUrl}}/me/wishlist/{{listingId}}",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "description": "—"
+          }
+        },
+        {
+          "name": "GET /me/orders",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/me/orders?side=buying",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "description": "side=buying or selling (required), status?, paymentMethod?, cursor?, limit?"
+          }
+        },
+        {
+          "name": "GET /me/reports",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/me/reports",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "description": "status?, cursor?, limit?"
+          }
+        },
+        {
+          "name": "GET /me/reports/:reportId",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/me/reports/{{reportId}}",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "description": "—"
+          }
+        },
+        {
+          "name": "GET /me/notifications",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/me/notifications",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "description": "unreadOnly?, cursor?, limit?"
+          }
+        },
+        {
+          "name": "GET /me/notifications/unread-count",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/me/notifications/unread-count",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "description": "—"
+          }
+        },
+        {
+          "name": "PUT /me/notifications/:notificationId/read",
+          "request": {
+            "method": "PUT",
+            "url": "{{baseUrl}}/me/notifications/{{notificationId}}/read",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{retryKey}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "description": "empty",
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            }
+          }
+        },
+        {
+          "name": "POST /me/notifications/read-all",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/me/notifications/read-all",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{retryKey}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "description": "empty",
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            }
+          }
+        },
+        {
+          "name": "GET /me/dashboard",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/me/dashboard",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "description": "—"
+          }
+        }
+      ]
+    },
+    {
+      "name": "listings",
+      "item": [
+        {
+          "name": "GET /listings/:listingId/contact",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/listings/{{listingId}}/contact",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "description": "listingId"
+          }
+        },
+        {
+          "name": "GET /listings",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/listings",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "description": "q?, categoryId?, condition?, minPriceMinor?, maxPriceMinor?, sort?, cursor?, limit?"
+          }
+        },
+        {
+          "name": "GET /listings/:listingId",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/listings/{{listingId}}",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "description": "listingId"
+          }
+        },
+        {
+          "name": "POST /listings",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/listings",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{retryKey}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "description": "Optional title, description, categoryId, condition, priceMinor",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Used textbook\",\n  \"priceMinor\": 35000,\n  \"description\": \"Synthetic test listing\",\n  \"categoryId\": \"{{categoryId}}\",\n  \"condition\": \"GOOD\"\n}"
+            }
+          }
+        },
+        {
+          "name": "PATCH /listings/:listingId",
+          "request": {
+            "method": "PATCH",
+            "url": "{{baseUrl}}/listings/{{listingId}}",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{retryKey}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "description": "Allowlisted changed title/description/categoryId/condition/priceMinor; expectedVersion",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"expectedVersion\": {{version}},\n  \"title\": \"Revised textbook listing\"\n}"
+            }
+          }
+        },
+        {
+          "name": "POST /listings/:listingId/images",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/listings/{{listingId}}/images",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{retryKey}}"
+              }
+            ],
+            "description": "multipart image (one file), expectedVersion",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "image",
+                  "type": "file",
+                  "src": []
+                },
+                {
+                  "key": "expectedVersion",
+                  "type": "text",
+                  "value": "{{version}}"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "DELETE /listings/:listingId/images/:imagePublicIdEncoded",
+          "request": {
+            "method": "DELETE",
+            "url": "{{baseUrl}}/listings/{{listingId}}/images/{{imagePublicIdEncoded}}?expectedVersion={{version}}",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "description": "URL-encoded opaque image reference; expectedVersion query"
+          }
+        },
+        {
+          "name": "PUT /listings/:listingId/image-order",
+          "request": {
+            "method": "PUT",
+            "url": "{{baseUrl}}/listings/{{listingId}}/image-order",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{retryKey}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "description": "imagePublicIds (exact permutation of owned current image IDs), expectedVersion",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"expectedVersion\": {{version}},\n  \"imagePublicIds\": [\n    \"{{publicId}}\"\n  ]\n}"
+            }
+          }
+        },
+        {
+          "name": "POST /listings/:listingId/submit",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/listings/{{listingId}}/submit",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{retryKey}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "description": "expectedVersion",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"expectedVersion\": {{version}}\n}"
+            }
+          }
+        },
+        {
+          "name": "DELETE /listings/:listingId",
+          "request": {
+            "method": "DELETE",
+            "url": "{{baseUrl}}/listings/{{listingId}}?expectedVersion={{version}}",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "description": "expectedVersion query"
+          }
+        }
+      ]
+    },
+    {
+      "name": "categories",
+      "item": [
+        {
+          "name": "GET /categories",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/categories",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "description": "—"
+          }
+        }
+      ]
+    },
+    {
+      "name": "orders",
+      "item": [
+        {
+          "name": "POST /orders",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/orders",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{retryKey}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "description": "listingId, paymentMethod (ONLINE_TEST / OFFLINE), expectedPriceMinor, expectedContentRevision",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"listingId\": \"{{listingId}}\",\n  \"expectedPriceMinor\": 35000,\n  \"expectedContentRevision\": {{revision}},\n  \"paymentMethod\": \"OFFLINE\"\n}"
+            }
+          }
+        },
+        {
+          "name": "GET /orders/:orderId",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/orders/{{orderId}}",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "description": "orderId"
+          }
+        },
+        {
+          "name": "GET /orders/:orderId/events",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/orders/{{orderId}}/events",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "description": "cursor?, limit?"
+          }
+        },
+        {
+          "name": "POST /orders/:orderId/cancel",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/orders/{{orderId}}/cancel",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{retryKey}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "description": "reasonCode?, note?",
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            }
+          }
+        },
+        {
+          "name": "POST /orders/:orderId/request-review",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/orders/{{orderId}}/request-review",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{retryKey}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "description": "reasonCode, description?",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reasonCode\": \"ORDER_DISPUTE\",\n  \"description\": \"Handoff needs review.\"\n}"
+            }
+          }
+        },
+        {
+          "name": "POST /orders/:orderId/offline/confirm-arrangement",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/orders/{{orderId}}/offline/confirm-arrangement",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{retryKey}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "description": "empty",
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            }
+          }
+        },
+        {
+          "name": "POST /orders/:orderId/offline/report-payment",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/orders/{{orderId}}/offline/report-payment",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{retryKey}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "description": "empty",
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            }
+          }
+        },
+        {
+          "name": "POST /orders/:orderId/offline/acknowledge-payment",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/orders/{{orderId}}/offline/acknowledge-payment",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{retryKey}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "description": "empty",
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            }
+          }
+        },
+        {
+          "name": "POST /orders/:orderId/handoff/confirm-receipt",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/orders/{{orderId}}/handoff/confirm-receipt",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{retryKey}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "description": "empty",
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            }
+          }
+        },
+        {
+          "name": "POST /orders/:orderId/handoff/confirm-delivery",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/orders/{{orderId}}/handoff/confirm-delivery",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{retryKey}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "description": "empty",
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            }
+          }
+        },
+        {
+          "name": "POST /orders/:orderId/payment/checkout",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/orders/{{orderId}}/payment/checkout",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{retryKey}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "description": "empty",
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            }
+          }
+        },
+        {
+          "name": "POST /orders/:orderId/payment/verify",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/orders/{{orderId}}/payment/verify",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{retryKey}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "description": "razorpay_order_id, razorpay_payment_id, razorpay_signature",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"razorpay_order_id\": \"{{providerOrderId}}\",\n  \"razorpay_payment_id\": \"{{providerPaymentId}}\",\n  \"razorpay_signature\": \"{{checkoutSignature}}\"\n}"
+            }
+          }
+        },
+        {
+          "name": "POST /orders/:orderId/payment/dismissed",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/orders/{{orderId}}/payment/dismissed",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{retryKey}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "description": "reason (DISMISSED or CLIENT_FAILURE), optional sanitized errorCode",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"DISMISSED\"\n}"
+            }
+          }
+        },
+        {
+          "name": "GET /orders/:orderId/payment",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/orders/{{orderId}}/payment",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "description": "—"
+          }
+        }
+      ]
+    },
+    {
+      "name": "webhooks",
+      "item": [
+        {
+          "name": "POST /webhooks/razorpay",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/webhooks/razorpay",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Razorpay-Signature",
+                "value": "{{webhookFixtureSignature}}"
+              }
+            ],
+            "description": "original raw bytes; signature header; event ID when present",
+            "body": {
+              "mode": "raw",
+              "raw": "{{signedFixtureBody}}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "conversations",
+      "item": [
+        {
+          "name": "POST /conversations",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/conversations",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{retryKey}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "description": "listingId, orderId?",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"listingId\": \"{{listingId}}\"\n}"
+            }
+          }
+        },
+        {
+          "name": "GET /conversations",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/conversations",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "description": "cursor?, limit?"
+          }
+        },
+        {
+          "name": "GET /conversations/:conversationId",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/conversations/{{conversationId}}",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "description": "—"
+          }
+        },
+        {
+          "name": "GET /conversations/:conversationId/messages",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/conversations/{{conversationId}}/messages",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "description": "cursor? (older), after? (forward anchor; mutually exclusive), limit?"
+          }
+        },
+        {
+          "name": "POST /conversations/:conversationId/messages",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/conversations/{{conversationId}}/messages",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{retryKey}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "description": "clientMessageId, body",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"clientMessageId\": \"{{messageRetryId}}\",\n  \"body\": \"Is the textbook available?\"\n}"
+            }
+          }
+        },
+        {
+          "name": "PUT /conversations/:conversationId/read",
+          "request": {
+            "method": "PUT",
+            "url": "{{baseUrl}}/conversations/{{conversationId}}/read",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{retryKey}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "description": "lastReadMessageId",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"lastReadMessageId\": \"{{messageId}}\"\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "reports",
+      "item": [
+        {
+          "name": "POST /reports",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/reports",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{retryKey}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "description": "targetType (LISTING / USER / MESSAGE / ORDER), targetId, reasonCode, description?",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"targetType\": \"LISTING\",\n  \"targetId\": \"{{listingId}}\",\n  \"reasonCode\": \"OTHER\",\n  \"description\": \"Closed test report.\"\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "admin",
+      "item": [
+        {
+          "name": "GET /admin/dashboard",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/admin/dashboard",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "description": "200 aggregated metrics (see §12)"
+          }
+        },
+        {
+          "name": "GET /admin/users",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/admin/users",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "description": "200 AdminUser[]"
+          }
+        },
+        {
+          "name": "GET /admin/users/:userId",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/admin/users/{{userId}}",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "description": "200 AdminUser"
+          }
+        },
+        {
+          "name": "POST /admin/users/:userId/suspend",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/admin/users/{{userId}}/suspend",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{retryKey}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "description": "200 AdminUser; block user, revoke sessions, trigger linked order review",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reasonCode\": \"POLICY_REVIEW\",\n  \"reason\": \"Closed-test scenario.\"\n}"
+            }
+          }
+        },
+        {
+          "name": "POST /admin/users/:userId/restore",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/admin/users/{{userId}}/restore",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{retryKey}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "description": "200 AdminUser; restore eligibility only if verified and otherwise valid",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"Eligibility reviewed.\"\n}"
+            }
+          }
+        },
+        {
+          "name": "GET /admin/listings",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/admin/listings",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "description": "200 admin-authorized listing summaries"
+          }
+        },
+        {
+          "name": "GET /admin/listings/:listingId",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/admin/listings/{{listingId}}",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "description": "200 listing with moderation revision, safe ownership and claim context"
+          }
+        },
+        {
+          "name": "GET /admin/listings/:listingId/reviews",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/admin/listings/{{listingId}}/reviews",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "description": "200 review history"
+          }
+        },
+        {
+          "name": "POST /admin/listings/:listingId/approve",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/admin/listings/{{listingId}}/approve",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{retryKey}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "description": "200 listing; exact eligible PENDING_REVIEW revision becomes ACTIVE",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"expectedVersion\": {{version}},\n  \"contentRevision\": {{revision}}\n}"
+            }
+          }
+        },
+        {
+          "name": "POST /admin/listings/:listingId/reject",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/admin/listings/{{listingId}}/reject",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{retryKey}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "description": "200 listing; exact pending revision becomes REJECTED",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"expectedVersion\": {{version}},\n  \"contentRevision\": {{revision}},\n  \"reason\": \"Please revise the description.\"\n}"
+            }
+          }
+        },
+        {
+          "name": "POST /admin/listings/:listingId/remove",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/admin/listings/{{listingId}}/remove",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{retryKey}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "description": "200 listing, REMOVED; preserve claim and route linked order for review if needed",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"expectedVersion\": {{version}},\n  \"reason\": \"Closed-test moderation.\"\n}"
+            }
+          }
+        },
+        {
+          "name": "GET /admin/reports",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/admin/reports",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "description": "200 AdminReport[]"
+          }
+        },
+        {
+          "name": "GET /admin/reports/:reportId",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/admin/reports/{{reportId}}",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "description": "200 AdminReport plus scoped minimal target context/evidence"
+          }
+        },
+        {
+          "name": "POST /admin/reports/:reportId/claim",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/admin/reports/{{reportId}}/claim",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{retryKey}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "description": "200 report assigned to current admin, IN_REVIEW",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"expectedVersion\": {{version}}\n}"
+            }
+          }
+        },
+        {
+          "name": "POST /admin/reports/:reportId/resolve",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/admin/reports/{{reportId}}/resolve",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{retryKey}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "description": "200 RESOLVED; validated action references, audit and notifications",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"expectedVersion\": {{version}},\n  \"resolutionCode\": \"GUIDANCE\",\n  \"resolutionNotes\": \"Review complete.\"\n}"
+            }
+          }
+        },
+        {
+          "name": "POST /admin/reports/:reportId/dismiss",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/admin/reports/{{reportId}}/dismiss",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{retryKey}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "description": "200 DISMISSED; audit",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"expectedVersion\": {{version}},\n  \"reason\": \"Not established.\"\n}"
+            }
+          }
+        },
+        {
+          "name": "GET /admin/orders",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/admin/orders",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "description": "200 AdminOrder[]"
+          }
+        },
+        {
+          "name": "GET /admin/orders/:orderId",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/admin/orders/{{orderId}}",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "description": "200 AdminOrder and authorized event/attempt summaries"
+          }
+        },
+        {
+          "name": "GET /admin/orders/:orderId/events",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/admin/orders/{{orderId}}/events",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "description": "200 restricted order history"
+          }
+        },
+        {
+          "name": "POST /admin/orders/:orderId/reconcile",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/admin/orders/{{orderId}}/reconcile",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{retryKey}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "description": "202 durable reconciliation request for ONLINE_TEST provider state; no direct status override",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"Check trusted provider state.\"\n}"
+            }
+          }
+        },
+        {
+          "name": "POST /admin/orders/:orderId/resolve-review",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/admin/orders/{{orderId}}/resolve-review",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{retryKey}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "description": "200 reviewed eligible order disposition; or 409 if facts/claim incompatible",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"expectedVersion\": {{version}},\n  \"decision\": \"CANCEL_ORDER\",\n  \"reason\": \"Documented safe non-fulfillment.\"\n}"
+            }
+          }
+        },
+        {
+          "name": "POST /admin/reports/:reportId/remove-message",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/admin/reports/{{reportId}}/remove-message",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{retryKey}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "description": "200 report/context; redact reported message from ordinary history; retain restricted evidence",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"expectedVersion\": {{version}},\n  \"reason\": \"Policy review.\"\n}"
+            }
+          }
+        },
+        {
+          "name": "GET /admin/audit-logs",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/admin/audit-logs",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "description": "200 restricted/redacted audit entries"
+          }
+        },
+        {
+          "name": "GET /admin/reports/:reportId/media/:imagePublicIdEncoded",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/admin/reports/{{reportId}}/media/{{imagePublicIdEncoded}}",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "description": "See the integration, administration and roadmap refinements."
+          }
+        },
+        {
+          "name": "GET /admin/payment-events",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/admin/payment-events",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "description": "See the integration, administration and roadmap refinements."
+          }
+        },
+        {
+          "name": "GET /admin/payment-events/:eventId",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/admin/payment-events/{{eventId}}",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "description": "See the integration, administration and roadmap refinements."
+          }
+        },
+        {
+          "name": "POST /admin/payment-events/:eventId/reconcile",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/admin/payment-events/{{eventId}}/reconcile",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{retryKey}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "description": "See the integration, administration and roadmap refinements.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"Check trusted provider state.\"\n}"
+            }
+          }
+        },
+        {
+          "name": "GET /admin/categories",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/admin/categories",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "description": "See the integration, administration and roadmap refinements."
+          }
+        },
+        {
+          "name": "POST /admin/categories",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/admin/categories",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{retryKey}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "description": "See the integration, administration and roadmap refinements.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"slug\": \"art-supplies\",\n  \"name\": \"Art supplies\",\n  \"sortOrder\": 4,\n  \"enabled\": true,\n  \"reason\": \"Catalog review.\"\n}"
+            }
+          }
+        },
+        {
+          "name": "PATCH /admin/categories/:categoryId",
+          "request": {
+            "method": "PATCH",
+            "url": "{{baseUrl}}/admin/categories/{{categoryId}}",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{retryKey}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "description": "See the integration, administration and roadmap refinements.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Art supplies\",\n  \"sortOrder\": 4,\n  \"enabled\": false,\n  \"expectedVersion\": {{version}},\n  \"reason\": \"Catalog review.\"\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "health",
+      "item": [
+        {
+          "name": "GET /health/live",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/health/live",
+            "header": [],
+            "description": "200 minimal {status:\"ok\"} if process running"
+          }
+        },
+        {
+          "name": "GET /health/ready",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/health/ready",
+            "header": [],
+            "description": "200 minimal ready or 503 unavailable; confirm database connectivity and required startup configuration/index verification without exposing details"
+          }
+        }
+      ]
+    },
+    {
+      "name": "media",
+      "item": [
+        {
+          "name": "GET /media/listings/:listingId/images/:imagePublicIdEncoded",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/media/listings/{{listingId}}/images/{{imagePublicIdEncoded}}",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "description": "See the integration, administration and roadmap refinements."
+          }
+        },
+        {
+          "name": "GET /media/orders/:orderId/image",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/media/orders/{{orderId}}/image",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "description": "See the integration, administration and roadmap refinements."
+          }
+        },
+        {
+          "name": "GET /media/users/:userId/avatar",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/media/users/{{userId}}/avatar",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "description": "See the integration, administration and roadmap refinements."
+          }
+        }
+      ]
+    }
+  ]
+}

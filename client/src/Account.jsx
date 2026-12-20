@@ -1,0 +1,334 @@
+import React, { useEffect, useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { api, restore, signIn, signOut } from './api.js';
+import { Photo } from './Marketplace.jsx';
+
+const pages = {
+  register: ['Create student account', 'name', 'email', 'password', 'passwordConfirmation', 'acceptTerms'],
+  login: ['Log in', 'email', 'password'],
+  'verify-email': ['Verify your email', 'password'],
+  'resend-verification': ['Request a verification email', 'email'],
+  'forgot-password': ['Recover your account', 'email'],
+  'reset-password': ['Set a new password', 'password', 'passwordConfirmation'],
+};
+const labels = {
+  name: 'Full name',
+  email: 'College email',
+  password: 'Password',
+  passwordConfirmation: 'Confirm password',
+  acceptTerms: 'I accept the closed-test terms and privacy notice.',
+};
+export function AccountForm() {
+  const { page } = useParams();
+  const navigate = useNavigate();
+  const spec = pages[page];
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState('');
+  const [show, setShow] = useState(false);
+  const [token] = useState(() => new URLSearchParams(location.hash.slice(1)).get('token'));
+  useEffect(() => {
+    if (location.hash) history.replaceState(history.state, '', location.pathname);
+  }, []);
+  if (!spec)
+    return (
+      <main>
+        <h1>Page not found</h1>
+        <Link to="/">Home</Link>
+      </main>
+    );
+  async function submit(event) {
+    event.preventDefault();
+    if (busy) return;
+    const form = event.currentTarget;
+    const fields = Object.fromEntries(new FormData(form));
+    if (page === 'register') fields.acceptTerms = !!fields.acceptTerms;
+    if (['verify-email', 'reset-password'].includes(page)) fields.token = token;
+    setBusy(true);
+    setMessage('');
+    try {
+      if (page === 'login') {
+        await signIn(fields);
+        navigate('/account');
+      } else {
+        await api(`/auth/${page}`, { method: 'POST', body: fields });
+        form.reset();
+        setMessage(
+          {
+            'verify-email': 'Email verified. You can now log in.',
+            'reset-password': 'Password changed. Log in again.',
+          }[page] ?? 'Request accepted. Check your college mailbox for an eligible account.',
+        );
+      }
+    } catch (err) {
+      setMessage(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <main className="account">
+      <Link to="/">Campus Cart</Link>
+      <h1>{spec[0]}</h1>
+      <form onSubmit={submit}>
+        {spec.slice(1).map((key) => (
+          <label key={key}>
+            {labels[key]}
+            <input
+              name={key}
+              required
+              type={
+                key === 'acceptTerms'
+                  ? 'checkbox'
+                  : key === 'email'
+                    ? 'email'
+                    : key.startsWith('password') && !show
+                      ? 'password'
+                      : 'text'
+              }
+              maxLength={key === 'name' ? 100 : 254}
+              autoComplete={
+                key === 'email'
+                  ? 'email'
+                  : key === 'name'
+                    ? 'name'
+                    : key.startsWith('password')
+                      ? page === 'login' || page === 'verify-email'
+                        ? 'current-password'
+                        : 'new-password'
+                      : undefined
+              }
+            />
+          </label>
+        ))}
+        {spec.includes('password') && (
+          <button type="button" onClick={() => setShow(!show)}>
+            {show ? 'Hide' : 'Show'} password
+          </button>
+        )}
+        {['register', 'reset-password'].includes(page) && (
+          <p>Use a unique passphrase: at least 15 characters and no more than 72 UTF-8 bytes.</p>
+        )}
+        {page === 'register' && (
+          <details>
+            <summary>Closed-test terms and privacy notice</summary>Use only synthetic account details. Your
+            account is stored in the local development database. Online payments are simulated.
+          </details>
+        )}
+        <button className="primary" disabled={busy}>
+          {busy ? 'Submitting…' : spec[0]}
+        </button>
+      </form>
+      <p role="status">{message}</p>
+      <nav>
+        {['login', 'register', 'forgot-password', 'resend-verification']
+          .filter((k) => k !== page)
+          .map((k) => (
+            <Link key={k} to={`/${k}`}>
+              {pages[k][0]}
+            </Link>
+          ))}
+      </nav>
+    </main>
+  );
+}
+export function Dashboard() {
+  const [user, setUser] = useState(null);
+  const [error, setError] = useState('');
+  const [saved, setSaved] = useState('');
+  const [busy, setBusy] = useState(false);
+  const navigate = useNavigate();
+  useEffect(() => {
+    let mounted = true;
+    restore()
+      .then((u) => {
+        if (mounted) setUser(u);
+      })
+      .catch(() => {
+        if (mounted) navigate('/login', { replace: true });
+      });
+    return () => {
+      mounted = false;
+    };
+  }, [navigate]);
+  if (!user) return <main role="status">Loading account…</main>;
+  return (
+    <main className="account">
+      <p className="eyebrow">{user.role === 'admin' ? 'Administration' : 'Student account'}</p>
+      <h1>{user.name}</h1>
+      <p>
+        {user.email} · {user.status}
+      </p>
+      <nav>
+        {user.role === 'admin' ? (
+          <>
+            <Link to="/admin/dashboard">Admin dashboard</Link>
+            <Link to="/admin/listings">Review listings</Link>
+          </>
+        ) : (
+          <>
+            <Link to="/market">Marketplace</Link>
+            <Link to="/mine">My listings</Link>
+            <Link to="/orders/buying">Buying</Link>
+            <Link to="/orders/selling">Selling</Link>
+          </>
+        )}
+      </nav>
+      <h2>Profile and contact preferences</h2>
+      <form
+        onSubmit={async (e) => {
+          e.preventDefault();
+          const fields = new FormData(e.currentTarget);
+          setBusy(true);
+          setError('');
+          setSaved('');
+          try {
+            setUser(
+              await api('/me', {
+                method: 'PATCH',
+                body: {
+                  name: fields.get('name'),
+                  profile: { department: fields.get('department'), bio: fields.get('bio') },
+                  contact: {
+                    whatsappEnabled: fields.has('whatsappEnabled'),
+                    emailContactEnabled: fields.has('emailContactEnabled'),
+                    ...(fields.get('whatsappNumber') && { whatsappNumber: fields.get('whatsappNumber') }),
+                  },
+                },
+              }),
+            );
+            setSaved('Profile updated.');
+          } catch (err) {
+            setError(err.message);
+          } finally {
+            setBusy(false);
+          }
+        }}
+      >
+        <label>
+          Name
+          <input name="name" required maxLength="100" defaultValue={user.name} />
+        </label>
+        <label>
+          Department
+          <input name="department" maxLength="100" defaultValue={user.profile?.department} />
+        </label>
+        <label>
+          Bio
+          <textarea name="bio" maxLength="500" defaultValue={user.profile?.bio} />
+        </label>
+        <label>
+          WhatsApp number including country code
+          <input type="tel" name="whatsappNumber" defaultValue={user.contact?.whatsappNumber} />
+        </label>
+        <label>
+          Share WhatsApp contact on eligible listings
+          <input type="checkbox" name="whatsappEnabled" defaultChecked={user.contact?.whatsappEnabled} />
+        </label>
+        <label>
+          Share college email on eligible listings
+          <input
+            type="checkbox"
+            name="emailContactEnabled"
+            defaultChecked={user.contact?.emailContactEnabled}
+          />
+        </label>
+        <p>Turning sharing off prevents future disclosures. It cannot recall details already shared.</p>
+        <button disabled={busy}>Save profile</button>
+      </form>
+      <p role="status">{saved}</p>
+      <details>
+        <summary>Profile photo</summary>
+        {user.profile?.avatarUrl && <Photo url={user.profile.avatarUrl} title="Your current profile photo" />}
+        <form
+          onSubmit={async (e) => {
+            e.preventDefault();
+            const body = new FormData(e.currentTarget);
+            setBusy(true);
+            try {
+              setUser(
+                await api('/me/avatar', {
+                  method: 'PUT',
+                  body,
+                  headers: { 'Idempotency-Key': crypto.randomUUID() },
+                }),
+              );
+              setSaved('Profile photo updated.');
+            } catch (err) {
+              setError(err.message);
+            } finally {
+              setBusy(false);
+            }
+          }}
+        >
+          <label>
+            Avatar image
+            <input name="image" required type="file" accept="image/png,image/jpeg,image/webp" />
+          </label>
+          <button disabled={busy}>Upload avatar</button>
+        </form>
+        {user.profile?.avatarUrl && (
+          <button
+            onClick={async () => {
+              if (window.confirm('Remove your profile photo?'))
+                try {
+                  setUser(await api('/me/avatar', { method: 'DELETE' }));
+                } catch (err) {
+                  setError(err.message);
+                }
+            }}
+          >
+            Remove avatar
+          </button>
+        )}
+      </details>
+      <details>
+        <summary>Change password</summary>
+        <form
+          onSubmit={async (e) => {
+            e.preventDefault();
+            const body = Object.fromEntries(new FormData(e.currentTarget));
+            setBusy(true);
+            try {
+              await api('/me/change-password', { method: 'POST', body });
+              navigate('/login');
+            } catch (err) {
+              setError(err.message);
+            } finally {
+              setBusy(false);
+            }
+          }}
+        >
+          {Object.entries({
+            currentPassword: 'Current password',
+            password: 'New password',
+            passwordConfirmation: 'Confirm new password',
+          }).map(([key, label]) => (
+            <label key={key}>
+              {label}
+              <input
+                name={key}
+                type="password"
+                autoComplete={key === 'currentPassword' ? 'current-password' : 'new-password'}
+                required
+              />
+            </label>
+          ))}
+          <button disabled={busy}>Change password and sign out</button>
+        </form>
+      </details>
+      <button
+        onClick={async () => {
+          try {
+            await signOut();
+            navigate('/login');
+          } catch {
+            setError('Server logout was not confirmed. Retry sign out.');
+          }
+        }}
+      >
+        Sign out
+      </button>
+      <p role="status">{error}</p>
+    </main>
+  );
+}
