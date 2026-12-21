@@ -166,6 +166,13 @@ test('browser: verification, moderation, offline reservation and handoff on desk
   await login(buyer, 'buyer@campus-cart.test');
   await buyer.getByRole('link', { name: 'Marketplace', exact: true }).click();
   await buyer.getByRole('link', { name: 'Campus calculus' }).click();
+  const report = buyer
+    .locator('details')
+    .filter({ has: buyer.getByText('Report this listing', { exact: true }) });
+  await report.locator('summary').click();
+  await report.getByLabel('Details').fill('Please review the fixture listing description.');
+  await report.getByRole('button', { name: 'Submit report' }).click();
+  await expect(report.getByRole('status')).toContainText('Report submitted');
   await buyer.getByRole('button', { name: /Reserve for/ }).click();
   await expect(buyer.getByText(/Order: RESERVED/)).toBeVisible();
   await page.goto(`${origin}/orders/selling`);
@@ -190,5 +197,14 @@ test('browser: verification, moderation, offline reservation and handoff on desk
   await expect(activity.getByRole('heading', { name: 'Purchases' })).toBeVisible();
   const totals = activity.locator('dl > div').filter({ has: buyer.getByText('Completed', { exact: true }) });
   await expect(totals.locator('dd')).toHaveText(['1', '0']);
+  await buyer.goto(`${origin}/reports`);
+  await buyer.getByRole('link', { name: 'View report details' }).click();
+  await expect(buyer.getByText('Status: OPEN', { exact: true })).toBeVisible();
+  await buyer.getByRole('link', { name: 'Notifications', exact: true }).click();
+  await expect(buyer.getByRole('link', { name: 'Open order' }).first()).toBeVisible();
+  await buyer.getByRole('button', { name: 'Mark all as read' }).click();
+  await expect(buyer.getByText('Notifications marked as read.')).toBeVisible();
+  await buyer.getByLabel('Show unread only').check();
+  await expect(buyer.getByText('No unread notifications.')).toBeVisible();
   assert.ok((await Outbox.countDocuments()) > 0);
 });

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { Shell, useData, useAction } from './Marketplace.jsx';
 export function Administration({ view }) {
   const [query, setQuery] = useSearchParams();
@@ -275,6 +275,40 @@ export function Administration({ view }) {
           </article>
         ))}
       <p role="status">{a.message}</p>
+    </Shell>
+  );
+}
+export function MyReports() {
+  const { id } = useParams();
+  const result = useData(id ? `/me/reports/${id}` : '/me/reports');
+  const reports = id ? [result.data] : result.data;
+  return (
+    <Shell>
+      <h1>{id ? 'Report details' : 'My reports'}</h1>
+      {result.loading && <p role="status">Loading reports…</p>}
+      {result.error && (
+        <p role="alert">
+          {result.error} <button onClick={result.reload}>Retry</button>
+        </p>
+      )}
+      {result.data && !reports.length && <p>No reports submitted.</p>}
+      {result.data &&
+        reports.map((report) => (
+          <article key={report.id}>
+            <h2>{report.targetType.toLowerCase()} report</h2>
+            <p>
+              Submitted {new Date(report.createdAt).toLocaleString()} ·{' '}
+              {report.reasonCode.replaceAll('_', ' ')}
+            </p>
+            <p>Status: {report.status.replaceAll('_', ' ')}</p>
+            {report.resolvedAt && <p>Decision recorded {new Date(report.resolvedAt).toLocaleString()}.</p>}
+            {id ? (
+              <Link to="/reports">All my reports</Link>
+            ) : (
+              <Link to={`/reports/${report.id}`}>View report details</Link>
+            )}
+          </article>
+        ))}
     </Shell>
   );
 }

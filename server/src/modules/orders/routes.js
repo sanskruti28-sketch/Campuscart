@@ -4,6 +4,7 @@ import { Order, OrderEvent } from './models.js';
 import { partyFilter, orderDTO, expireOne, reserve, transition } from './service.js';
 import { command, missing } from '../listings/service.js';
 import { denied } from '../auth/service.js';
+import { anchor, position } from '../../cursors.js';
 export function orderRoutes(identity, config) {
   const router = Router(),
     id = z.string().regex(/^[a-f0-9]{24}$/);
@@ -21,8 +22,28 @@ export function orderRoutes(identity, config) {
     if (!result.success) throw denied(422, 'VALIDATION_ERROR', 'Check the order fields.');
     return result.data;
   };
-  const send = (res, data, status = 200) =>
-    res.status(status).json({ success: true, data, meta: res.locals.meta });
+  const send = (res, data, status = 200, meta = {}) =>
+    res.status(status).json({ success: true, data, meta: { ...res.locals.meta, ...meta } });
+  const paging = {
+    limit: z.coerce.number().int().min(1).max(100).default(20),
+    cursor: z.string().min(1).max(1024).optional(),
+  };
+  async function page(model, filter, actor, path, query, project, res) {
+    const { cursor, ...options } = query;
+    const scope = [actor.id, path, options];
+    if (cursor) filter._id = { $lt: position(config.cursorKey, scope, cursor) };
+    const rows = await model
+      .find(filter)
+      .sort({ _id: -1 })
+      .limit(options.limit + 1);
+    const hasMore = rows.length > options.limit;
+    if (hasMore) rows.pop();
+    send(res, await Promise.all(rows.map(project)), 200, {
+      limit: options.limit,
+      hasMore,
+      nextCursor: hasMore ? anchor(config.cursorKey, scope, rows.at(-1).id) : null,
+    });
+  }
   async function load(actor, id) {
     const order = await Order.findOne(partyFilter(actor, id));
     if (!order) throw missing();
@@ -55,27 +76,40 @@ export function orderRoutes(identity, config) {
     send(res, await orderDTO(await load(req.actor, result.id), req.actor), result.replayed ? 200 : 201);
   });
   router.get('/me/orders', async (req, res) => {
-    const { side } = parse({ side: z.enum(['buying', 'selling']) }, req.query);
-    const rows = await Order.find({ [side === 'buying' ? 'buyerId' : 'sellerId']: req.actor.id })
-      .sort({ _id: -1 })
-      .limit(100);
-    send(res, await Promise.all(rows.map((row) => orderDTO(row, req.actor))));
+    const query = parse(
+      {
+        side: z.enum(['buying', 'selling']),
+        status: z.enum(Order.schema.path('status').enumValues).optional(),
+        paymentMethod: z.enum(['OFFLINE', 'ONLINE_TEST']).optional(),
+        ...paging,
+      },
+      req.query,
+    );
+    const filter = { [query.side === 'buying' ? 'buyerId' : 'sellerId']: req.actor.id };
+    if (query.status) filter.status = query.status;
+    if (query.paymentMethod) filter.paymentMethod = query.paymentMethod;
+    await page(Order, filter, req.actor, req.path, query, (row) => orderDTO(row, req.actor), res);
   });
   router.get('/orders/:id', async (req, res) =>
     send(res, await orderDTO(await load(req.actor, req.params.id), req.actor)),
   );
   router.get('/orders/:id/events', async (req, res) => {
     await load(req.actor, req.params.id);
-    send(
-      res,
-      (await OrderEvent.find({ orderId: req.params.id }).sort({ _id: -1 }).limit(100)).map((e) => ({
+    await page(
+      OrderEvent,
+      { orderId: req.params.id },
+      req.actor,
+      req.path,
+      parse(paging, req.query),
+      (e) => ({
         id: e.id,
         eventType: e.eventType,
         actorType: e.actorType,
         fromStatus: e.fromStatus,
         toStatus: e.toStatus,
         createdAt: e.createdAt,
-      })),
+      }),
+      res,
     );
   });
   for (const action of [

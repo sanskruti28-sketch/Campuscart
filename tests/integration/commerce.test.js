@@ -171,8 +171,14 @@ test('moderation, discovery, protected photo, concurrent reservations and offlin
   const second = await buyer('post', `/conversations/${cid}/messages`)
     .send({ clientMessageId: randomUUID(), body: 'Can we meet on campus?' })
     .expect(201);
-  const incoming = await seller('get', `/conversations/${cid}/messages?after=${history.body.meta.forwardAnchor}`).expect(200);
-  assert.deepEqual(incoming.body.data.map(m => m.id), [second.body.data.id]);
+  const incoming = await seller(
+    'get',
+    `/conversations/${cid}/messages?after=${history.body.meta.forwardAnchor}`,
+  ).expect(200);
+  assert.deepEqual(
+    incoming.body.data.map((m) => m.id),
+    [second.body.data.id],
+  );
   assert.equal((await seller('get', `/conversations/${cid}`)).body.data.unreadCount, 2);
   assert.equal((await buyer('get', `/conversations/${cid}`)).body.data.unreadCount, 0);
   const reported = await seller('post', '/reports')
@@ -189,7 +195,7 @@ test('moderation, discovery, protected photo, concurrent reservations and offlin
     .send({ expectedVersion: 1, reason: 'Synthetic review' })
     .expect(200);
   const redacted = await buyer('get', `/conversations/${cid}/messages`).expect(200);
-  assert.equal(redacted.body.data.find(m => m.sequence === 1).body, 'Message removed');
+  assert.equal(redacted.body.data.find((m) => m.sequence === 1).body, 'Message removed');
   assert.equal((await seller('get', `/conversations/${cid}`)).body.data.unreadCount, 1);
   for (const lastReadMessageId of [second.body.data.id, ack.data.message.id]) {
     const read = await seller('put', `/conversations/${cid}/read`).send({ lastReadMessageId }).expect(200);
@@ -248,6 +254,35 @@ test('moderation, discovery, protected photo, concurrent reservations and offlin
     .expect(201);
   const oid = online.body.data.id,
     path = `/orders/${oid}/payment`;
+  const sales = await seller('get', '/me/orders?side=selling&limit=1').expect(200);
+  assert.deepEqual(
+    sales.body.data.map((o) => o.id),
+    [oid],
+  );
+  const salesCursor = sales.body.meta.nextCursor;
+  assert.ok(salesCursor);
+  const older = await seller('get', `/me/orders?side=selling&limit=1&cursor=${salesCursor}`).expect(200);
+  assert.deepEqual(
+    older.body.data.map((o) => o.id),
+    [order],
+  );
+  assert.equal(older.body.meta.hasMore, false);
+  await buyer('get', `/me/orders?side=selling&limit=1&cursor=${salesCursor}`).expect(400);
+  await seller('get', `/me/orders?side=buying&limit=1&cursor=${salesCursor}`).expect(400);
+  const filtered = await seller(
+    'get',
+    '/me/orders?side=selling&paymentMethod=OFFLINE&status=COMPLETED',
+  ).expect(200);
+  assert.deepEqual(
+    filtered.body.data.map((o) => o.id),
+    [order],
+  );
+  const timeline = await seller('get', `/orders/${order}/events?limit=1`).expect(200);
+  const next = await seller(
+    'get',
+    `/orders/${order}/events?limit=1&cursor=${timeline.body.meta.nextCursor}`,
+  ).expect(200);
+  assert.notEqual(timeline.body.data[0].id, next.body.data[0].id);
   await buyer('post', `${path}/checkout`).send({}).expect(200);
   await buyer('post', `${path}/checkout`).send({}).expect(200);
   assert.equal(creates, 1);

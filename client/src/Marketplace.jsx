@@ -4,14 +4,14 @@ import { api } from './api.js';
 import { openCheckout } from './checkout.js';
 import { ReportForm } from './Administration.jsx';
 
-export function useData(path) {
+export function useData(path, envelope = false) {
   const [state, set] = useState({ loading: true }),
     [revision, reload] = useState(0);
   useEffect(() => {
     let live = true;
     set({ path, loading: true });
     if (path)
-      api(path)
+      api(path, { envelope })
         .then((data) => {
           if (live) set({ path, data });
         })
@@ -21,7 +21,7 @@ export function useData(path) {
     return () => {
       live = false;
     };
-  }, [path, revision]);
+  }, [path, revision, envelope]);
   return { ...(state.path === path ? state : { loading: true }), reload: () => reload((n) => n + 1) };
 }
 function Data({ state, children }) {
@@ -115,6 +115,7 @@ export function Shell({ children, admin = false }) {
                 ['/orders/selling', 'Selling'],
                 ['/messages', 'Messages'],
                 ['/notifications', 'Notifications'],
+                ['/reports', 'My reports'],
               ]
           ).map(([href, label]) => (
             <Link key={href} to={href}>
@@ -675,14 +676,48 @@ export function Editor() {
   );
 }
 export function Orders() {
-  const { side, id } = useParams(),
-    state = useData(id ? `/orders/${id}` : `/me/orders?side=${side}`),
-    events = useData(id ? `/orders/${id}/events` : null),
+  const { side, id } = useParams();
+  const [params, setParams] = useSearchParams();
+  const orderQuery = new URLSearchParams(params);
+  orderQuery.set('side', side);
+  const state = useData(id ? `/orders/${id}` : `/me/orders?${orderQuery}`, !id),
+    events = useData(id ? `/orders/${id}/events?${params}` : null, true),
     a = useAction(),
     navigate = useNavigate();
   return (
     <Shell>
       <h1>{id ? 'Order details' : side === 'buying' ? 'Buying orders' : 'Selling orders'}</h1>
+      {!id && (
+        <form
+          className="filters"
+          key={`${side}:${params}`}
+          onSubmit={(e) => {
+            e.preventDefault();
+            const q = new URLSearchParams();
+            for (const [k, v] of new FormData(e.currentTarget)) if (v) q.set(k, v);
+            setParams(q);
+          }}
+        >
+          <label>
+            Order status
+            <select name="status" defaultValue={params.get('status') ?? ''}>
+              <option value="">All statuses</option>
+              {['RESERVED', 'CONFIRMED', 'COMPLETED', 'EXPIRED', 'CANCELLED', 'REVIEW_REQUIRED'].map((v) => (
+                <option key={v}>{v}</option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Payment method
+            <select name="paymentMethod" defaultValue={params.get('paymentMethod') ?? ''}>
+              <option value="">All payment methods</option>
+              <option value="OFFLINE">Offline</option>
+              <option value="ONLINE_TEST">Online test</option>
+            </select>
+          </label>
+          <button>Apply filters</button>
+        </form>
+      )}
       <Data state={state}>
         {(data) =>
           id ? (
@@ -719,14 +754,20 @@ export function Orders() {
               >
                 <summary>Order history</summary>
                 <Data state={events}>
-                  {(rows) => (
-                    <ol>
-                      {rows.map((r) => (
-                        <li key={r.id}>
-                          {new Date(r.createdAt).toLocaleString()} · {r.eventType}
-                        </li>
-                      ))}
-                    </ol>
+                  {({ data: rows, meta }) => (
+                    <>
+                      <ol>
+                        {rows.map((r) => (
+                          <li key={r.id}>
+                            {new Date(r.createdAt).toLocaleString()} · {r.eventType}
+                          </li>
+                        ))}
+                      </ol>
+                      {meta.nextCursor && (
+                        <button onClick={() => setParams({ cursor: meta.nextCursor })}>Older events</button>
+                      )}
+                      {params.has('cursor') && <button onClick={() => setParams({})}>Latest events</button>}
+                    </>
                   )}
                 </Data>
               </details>
@@ -771,15 +812,39 @@ export function Orders() {
                 <button onClick={state.reload}>Refresh status</button>
               </nav>
             </>
-          ) : data.length ? (
-            data.map((o) => (
-              <article key={o.id}>
-                <Link to={`/order/${o.id}`}>{o.itemSnapshot.title}</Link>
-                <p>
-                  {money(o.amountMinor)} · {o.status} · {o.paymentStatus}
-                </p>
-              </article>
-            ))
+          ) : data.data.length ? (
+            <>
+              {data.data.map((o) => (
+                <article key={o.id}>
+                  <Link to={`/order/${o.id}`}>{o.itemSnapshot.title}</Link>
+                  <p>
+                    {money(o.amountMinor)} · {o.status} · {o.paymentStatus}
+                  </p>
+                </article>
+              ))}
+              {data.meta.nextCursor && (
+                <button
+                  onClick={() => {
+                    const q = new URLSearchParams(params);
+                    q.set('cursor', data.meta.nextCursor);
+                    setParams(q);
+                  }}
+                >
+                  Older orders
+                </button>
+              )}
+              {params.has('cursor') && (
+                <button
+                  onClick={() => {
+                    const q = new URLSearchParams(params);
+                    q.delete('cursor');
+                    setParams(q);
+                  }}
+                >
+                  Latest orders
+                </button>
+              )}
+            </>
           ) : (
             <p>No orders yet.</p>
           )

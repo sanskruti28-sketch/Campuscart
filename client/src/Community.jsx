@@ -4,9 +4,11 @@ import { io } from 'socket.io-client';
 import { api, socketCredential } from './api.js';
 import { Shell, useAction, useData } from './Marketplace.jsx';
 import { ReportForm } from './Administration.jsx';
+const destinations = { ORDER: '/order', CONVERSATION: '/messages', LISTING: '/items', REPORT: '/reports' };
 export function Community({ inbox = false }) {
+  const [unreadOnly, setUnreadOnly] = useState(false);
   const { id } = useParams(),
-    list = useData(inbox ? '/me/notifications' : '/conversations'),
+    list = useData(inbox ? `/me/notifications?unreadOnly=${unreadOnly}` : '/conversations'),
     a = useAction();
   const [messages, setMessages] = useState([]),
     [connected, setConnected] = useState(false),
@@ -121,6 +123,26 @@ export function Community({ inbox = false }) {
   return (
     <Shell>
       <h1>{inbox ? 'Notifications' : 'Messages'}</h1>
+      {inbox && (
+        <>
+          <label>
+            <input type="checkbox" checked={unreadOnly} onChange={(e) => setUnreadOnly(e.target.checked)} />{' '}
+            Show unread only
+          </label>
+          <button
+            disabled={a.busy || !list.data?.some((n) => !n.readAt)}
+            onClick={() =>
+              a.run(async () => {
+                await a.write('/me/notifications/read-all');
+                list.reload();
+                a.setMessage('Notifications marked as read.');
+              })
+            }
+          >
+            Mark all as read
+          </button>
+        </>
+      )}
       <p role="status">{connected ? 'Connected' : 'Using periodic refresh'}</p>
       {list.loading && <p>Loading…</p>}
       {list.error && (
@@ -129,13 +151,24 @@ export function Community({ inbox = false }) {
         </p>
       )}
       {list.data && !list.data.length && (
-        <p>{inbox ? 'No notifications yet.' : 'No conversations yet. Start one from a listing.'}</p>
+        <p>
+          {inbox
+            ? unreadOnly
+              ? 'No unread notifications.'
+              : 'No notifications yet.'
+            : 'No conversations yet. Start one from a listing.'}
+        </p>
       )}
       {list.data?.map((row) =>
         inbox ? (
           <article key={row.id}>
             <h2>{row.title}</h2>
             <p>{new Date(row.createdAt).toLocaleString()}</p>
+            {destinations[row.targetType] && row.targetId && (
+              <Link to={`${destinations[row.targetType]}/${row.targetId}`}>
+                Open {row.targetType.toLowerCase()}
+              </Link>
+            )}
             {!row.readAt && (
               <button
                 onClick={() =>

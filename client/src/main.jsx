@@ -4,7 +4,7 @@ import { BrowserRouter, Link, Route, Routes, useLocation } from 'react-router-do
 import { AccountForm, Dashboard } from './Account.jsx';
 import { Listings, Detail, Editor, Orders } from './Marketplace.jsx';
 import { Community } from './Community.jsx';
-import { Administration } from './Administration.jsx';
+import { Administration, MyReports } from './Administration.jsx';
 import './style.css';
 
 function ServiceStatus() {
@@ -107,6 +107,8 @@ function App() {
       <Route path="/messages" element={<Community />} />
       <Route path="/messages/:id" element={<Community />} />
       <Route path="/notifications" element={<Community inbox />} />
+      <Route path="/reports" element={<MyReports />} />
+      <Route path="/reports/:id" element={<MyReports />} />
       {['dashboard', 'categories', 'users', 'reports', 'orders', 'payment-events', 'audit-logs'].map((v) => (
         <Route key={v} path={`/admin/${v}`} element={<Administration view={v} key={v} />} />
       ))}
