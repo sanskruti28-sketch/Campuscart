@@ -56,7 +56,8 @@ function Landing() {
           A place for TCET students to buy and sell pre-owned books, electronics and everyday essentials.
         </p>
         <nav>
-          <Link className="primary" to="/register">
+          <Link className="primary" to="/browse">Browse products</Link>
+          <Link to="/register">
             Create student account
           </Link>
           <Link to="/login">Log in</Link>
@@ -65,8 +66,8 @@ function Landing() {
           {[
             [
               '01',
-              'Verify your account',
-              'Use your eligible college mailbox to join the student marketplace.',
+              'Browse without an account',
+              'Explore available items and photos. Sign up with your college email when you want to buy or sell.',
             ],
             ['02', 'Buy or sell', 'Find an item or list your own using the same student account.'],
             ['03', 'Arrange a handoff', 'Talk with the other student and arrange collection on campus.'],
@@ -92,6 +93,8 @@ function App() {
     <Routes>
       <Route path="/" element={<Landing />} />
       <Route path="/account" element={<Dashboard />} />
+      <Route path="/browse" element={<Listings scope="guest" />} />
+      <Route path="/browse/:id" element={<Detail guest />} />
       {Object.entries({
         '/market': 'market',
         '/mine': 'mine',

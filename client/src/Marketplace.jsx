@@ -93,18 +93,18 @@ export function Photo({ url, title }) {
     <div className="photo empty">No image available</div>
   );
 }
-export function Shell({ children, admin = false }) {
+export function Shell({ children, admin = false, guest = false }) {
   return (
     <>
       <header>
-        <Link to="/account">
+        <Link to={guest ? '/' : '/account'}>
           <strong>Campus Cart</strong>
         </Link>
         <span>{admin ? 'Administration' : 'TCET marketplace'}</span>
       </header>
       <main className="workspace">
         <nav aria-label="Account navigation">
-          {(admin
+          {(guest ? [['/browse','Browse products'],['/login?next=/sell','Sell an item'],['/login','Log in'],['/register','Create student account']] : admin
             ? [['/admin/listings', 'Review listings']]
             : [
                 ['/market', 'Marketplace'],
@@ -122,14 +122,14 @@ export function Shell({ children, admin = false }) {
               {label}
             </Link>
           ))}
-          <Link to="/account">Account</Link>
+          {!guest && <Link to="/account">Account</Link>}
         </nav>
         {children}
       </main>
     </>
   );
 }
-function Card({ item, admin }) {
+function Card({ item, admin, guest }) {
   return (
     <article>
       <Photo url={item.thumbnailUrl} title={item.title} />
@@ -137,7 +137,7 @@ function Card({ item, admin }) {
         {item.category?.name ?? 'Draft'} · {item.status}
       </p>
       <h2>
-        <Link to={`${admin ? '/admin/listings' : '/items'}/${item.id}`}>
+        <Link to={`${guest ? '/browse' : admin ? '/admin/listings' : '/items'}/${item.id}`}>
           {item.title || 'Untitled draft'}
         </Link>
       </h2>
@@ -149,8 +149,9 @@ function Card({ item, admin }) {
   );
 }
 export function Listings({ scope }) {
+  const guest = scope === 'guest';
   const admin = scope === 'admin',
-    market = scope === 'market';
+    market = scope === 'market' || guest;
   const [params, setParams] = useSearchParams();
   const [pages, setPages] = useState([]),
     [cursor, setCursor] = useState(null);
@@ -161,6 +162,7 @@ export function Listings({ scope }) {
   const endpoint = {
     admin: '/admin/listings',
     market: '/listings',
+    guest: '/catalog',
     mine: '/me/listings',
     wishlist: '/me/wishlist',
   }[scope];
@@ -194,9 +196,9 @@ export function Listings({ scope }) {
   }, [key]);
   const a = useAction();
   return (
-    <Shell admin={admin}>
+    <Shell admin={admin} guest={guest}>
       <h1>
-        {{ admin: 'Listing review', market: 'Marketplace', mine: 'My listings', wishlist: 'Wishlist' }[scope]}
+        {{ admin: 'Listing review', market: 'Marketplace', guest: 'Browse products', mine: 'My listings', wishlist: 'Wishlist' }[scope]}
       </h1>
       {scope !== 'wishlist' && (
         <form
@@ -298,7 +300,7 @@ export function Listings({ scope }) {
               </button>
             </div>
           ) : (
-            <Card key={row.id} item={row} admin={admin} />
+            <Card key={row.id} item={row} admin={admin} guest={guest} />
           ),
         )}
       </section>
@@ -311,15 +313,15 @@ export function Listings({ scope }) {
     </Shell>
   );
 }
-export function Detail({ admin = false }) {
+export function Detail({ admin = false, guest = false }) {
   const { id } = useParams(),
-    state = useData(`${admin ? '/admin/listings' : '/listings'}/${id}`),
+    state = useData(`${guest ? '/catalog' : admin ? '/admin/listings' : '/listings'}/${id}`),
     a = useAction(),
     navigate = useNavigate(),
     [contact, setContact] = useState(null);
   useEffect(() => setContact(null), [id]);
   return (
-    <Shell admin={admin}>
+    <Shell admin={admin} guest={guest}>
       <Data state={state}>
         {(item) => (
           <>
@@ -328,10 +330,10 @@ export function Detail({ admin = false }) {
               {item.status} · {money(item.priceMinor)} · {item.condition}
             </p>
             <p>{item.description}</p>
-            <p>Listed by {item.seller?.name}</p>
+            {item.seller && <p>Listed by {item.seller.name}</p>}
             <section>
               {item.images.map((i) => (
-                <Photo key={i.publicId} url={i.secureUrl} title={item.title} />
+                <Photo key={i.secureUrl} url={i.secureUrl} title={item.title} />
               ))}
             </section>
             {item.moderation && (
@@ -339,7 +341,8 @@ export function Detail({ admin = false }) {
                 Latest review: {item.moderation.action} {item.moderation.reason}
               </p>
             )}
-            {admin ? (
+            {guest ? <nav><Link className="primary" to={`/login?next=/items/${id}`}>Log in to buy or contact the seller</Link>
+              <Link to="/register">Register as a student</Link><Link to="/browse">Keep browsing</Link></nav> : admin ? (
               <form
                 onSubmit={(e) => {
                   e.preventDefault();

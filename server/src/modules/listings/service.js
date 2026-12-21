@@ -36,7 +36,7 @@ export async function command(actor, operation, key, body, fn) {
 export async function currentListing(actor, id, session = null) {
   const item = await Listing.findById(id).session(session);
   if (!item) throw missing();
-  if (actor.role === 'admin' || item.sellerId.equals(actor._id)) return item;
+  if (actor && (actor.role === 'admin' || item.sellerId.equals(actor._id))) return item;
   if (item.status !== 'ACTIVE' || item.approvedRevision !== item.contentRevision) throw missing();
   if (
     !(await User.exists({ _id: item.sellerId, status: 'ACTIVE', emailVerifiedAt: { $type: 'date' } }).session(
@@ -48,6 +48,18 @@ export async function currentListing(actor, id, session = null) {
   return item;
 }
 export async function project(actor, item) {
+  if (!actor) {
+    const category = await Category.findById(item.categoryId).select('name slug');
+    const images = item.images.map((_, index) => ({
+      secureUrl: `/api/v1/media/catalog/${item.id}/images/${index}`,
+    }));
+    return {
+      id: item.id, title: item.title, description: item.description, condition: item.condition,
+      category: category && {id: category.id, name: category.name, slug: category.slug},
+      priceMinor: item.priceMinor, currency: item.currency, status: item.status,
+      images, thumbnailUrl: images[0]?.secureUrl,
+    };
+  }
   const owner = item.sellerId.equals(actor._id),
     privileged = owner || actor.role === 'admin';
   const category = item.categoryId && (await Category.findById(item.categoryId));

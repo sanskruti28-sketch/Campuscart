@@ -1,6 +1,6 @@
 # Campus Cart
 
-A TCET second-hand marketplace built with React, Vite, Tailwind, Express, Socket.IO and MongoDB. This repository is a **local closed-test implementation**. There is no campus deployment. The catalog is restricted to verified students, as specified in the API, security document and roadmap M4.
+A TCET second-hand marketplace built with React, Vite, Tailwind, Express, Socket.IO and MongoDB. This repository is a **local closed-test implementation**. Guests can use `/browse` without registering to search approved, available products and view their photos. Buying, selling, messaging, wishlists and contact details require a verified student account. This read-only catalog is the approved exception to the original M4 catalog restriction. There is no campus deployment.
 
 ## Start locally (Windows PowerShell)
 

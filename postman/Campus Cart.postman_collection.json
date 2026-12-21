@@ -750,13 +750,87 @@
           "request": {
             "method": "GET",
             "url": "{{baseUrl}}/categories",
+            "header": [],
+            "description": "—"
+          }
+        }
+      ]
+    },
+    {
+      "name": "catalog",
+      "item": [
+        {
+          "name": "GET /catalog",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/catalog",
+            "header": [],
+            "description": "Same filters, sort and pagination as GET /listings"
+          }
+        },
+        {
+          "name": "GET /catalog/:listingId",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/catalog/{{listingId}}",
+            "header": [],
+            "description": "listingId"
+          }
+        }
+      ]
+    },
+    {
+      "name": "media",
+      "item": [
+        {
+          "name": "GET /media/catalog/:listingId/images/:index",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/media/catalog/{{listingId}}/images/{{index}}",
+            "header": [],
+            "description": "size?"
+          }
+        },
+        {
+          "name": "GET /media/listings/:listingId/images/:imagePublicIdEncoded",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/media/listings/{{listingId}}/images/{{imagePublicIdEncoded}}",
             "header": [
               {
                 "key": "Authorization",
                 "value": "Bearer {{accessToken}}"
               }
             ],
-            "description": "—"
+            "description": "See the integration, administration and roadmap refinements."
+          }
+        },
+        {
+          "name": "GET /media/orders/:orderId/image",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/media/orders/{{orderId}}/image",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "description": "See the integration, administration and roadmap refinements."
+          }
+        },
+        {
+          "name": "GET /media/users/:userId/avatar",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/media/users/{{userId}}/avatar",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "description": "See the integration, administration and roadmap refinements."
           }
         }
       ]
@@ -1889,53 +1963,6 @@
             "url": "{{baseUrl}}/health/ready",
             "header": [],
             "description": "200 minimal ready or 503 unavailable; confirm database connectivity and required startup configuration/index verification without exposing details"
-          }
-        }
-      ]
-    },
-    {
-      "name": "media",
-      "item": [
-        {
-          "name": "GET /media/listings/:listingId/images/:imagePublicIdEncoded",
-          "request": {
-            "method": "GET",
-            "url": "{{baseUrl}}/media/listings/{{listingId}}/images/{{imagePublicIdEncoded}}",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{accessToken}}"
-              }
-            ],
-            "description": "See the integration, administration and roadmap refinements."
-          }
-        },
-        {
-          "name": "GET /media/orders/:orderId/image",
-          "request": {
-            "method": "GET",
-            "url": "{{baseUrl}}/media/orders/{{orderId}}/image",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{accessToken}}"
-              }
-            ],
-            "description": "See the integration, administration and roadmap refinements."
-          }
-        },
-        {
-          "name": "GET /media/users/:userId/avatar",
-          "request": {
-            "method": "GET",
-            "url": "{{baseUrl}}/media/users/{{userId}}/avatar",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{accessToken}}"
-              }
-            ],
-            "description": "See the integration, administration and roadmap refinements."
           }
         }
       ]

@@ -24,14 +24,14 @@ const examples={
   categories:{slug:'art-supplies',name:'Art supplies',sortOrder:4,enabled:true,reason:'Catalog review.'},':categoryId':{name:'Art supplies',sortOrder:4,enabled:false,expectedVersion:'{{version}}',reason:'Catalog review.'},
 };
 const groups=new Map();
-for(const {method,path,description} of routes){
+for(const {method,path,description,access} of routes){
   const group=path.split('/')[1],last=path.split('/').pop();
   const header=[];
   let url='{{baseUrl}}'+path.replace(/:(\w+)/g,'{{$1}}');
   if(path==='/me/orders')url+='?side=buying';
   if(method==='DELETE'&&path.startsWith('/listings/'))url+='?expectedVersion={{version}}';
   const req={method,url,header,description};
-  const publicRoute=group==='auth'||group==='health'||group==='webhooks';
+  const publicRoute=access.trim()==='P'||group==='auth'||group==='health'||group==='webhooks';
   if(!publicRoute)header.push({key:'Authorization',value:'Bearer {{accessToken}}'});
   if(['POST','PUT','PATCH'].includes(method)){
     if(group!=='auth'&&group!=='webhooks')header.push({key:'Idempotency-Key',value:'{{retryKey}}'});

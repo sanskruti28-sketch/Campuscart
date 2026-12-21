@@ -163,9 +163,17 @@ test('browser: verification, moderation, offline reservation and handoff on desk
   await admin.getByRole('button', { name: 'approve', exact: true }).click();
   await expect(admin.getByText(/ACTIVE ·/)).toBeVisible();
   const buyer = await browser.newPage({ viewport: { width: 375, height: 800 } });
-  await login(buyer, 'buyer@campus-cart.test');
-  await buyer.getByRole('link', { name: 'Marketplace', exact: true }).click();
+  await buyer.goto(origin);
+  await buyer.getByRole('link', { name: 'Browse products' }).click();
+  await buyer.getByLabel('Search').fill('calculus');
+  await buyer.getByRole('button', {name:'Apply filters'}).click();
   await buyer.getByRole('link', { name: 'Campus calculus' }).click();
+  await expect(buyer.getByRole('img',{name:'Campus calculus'})).toBeVisible();
+  await expect(buyer.getByRole('button',{name:/Reserve for/})).toHaveCount(0);
+  await buyer.getByRole('link',{name:'Log in to buy or contact the seller'}).click();
+  await buyer.getByLabel('College email').fill('buyer@campus-cart.test');
+  await buyer.getByLabel('Password',{exact:true}).fill(password);
+  await buyer.getByRole('button',{name:'Log in',exact:true}).click();
   const report = buyer
     .locator('details')
     .filter({ has: buyer.getByText('Report this listing', { exact: true }) });

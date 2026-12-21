@@ -166,9 +166,14 @@ Do not allow email, admin role, verification status or account status edits via 
 
 ### 5.1 Browsing
 
+Visitors may browse without registering. The guest catalog is read-only and excludes seller identity, contact channels, provider identifiers and account-specific fields. It uses the same publication, category and seller eligibility rules as student discovery. Product photo requests recheck those rules. Student-only routes below retain their existing access requirements.
+
 | Method and route | Access | Query / input | Response |
 | --- | --- | --- | --- |
-| GET /categories | S or A | — | 200 Category[] of enabled seeded categories |
+| GET /categories | P | — | 200 Category[] of enabled categories |
+| GET /catalog | P | Same filters, sort and pagination as GET /listings | 200 public product summaries |
+| GET /catalog/:listingId | P | listingId | 200 public product detail or 404 |
+| GET /media/catalog/:listingId/images/:index | P | size? | Current published product image or 404 |
 | GET /listings | S | q?, categoryId?, condition?, minPriceMinor?, maxPriceMinor?, sort?, cursor?, limit? | 200 ListingSummary[]; eligible ACTIVE listings only |
 | GET /listings/:listingId | S | listingId | 200 ListingDetail if discoverable, owned, or safe linked/unavailable context; otherwise 404 |
 | GET /me/listings | S | status?, cursor?, limit? | 200 OwnerListing[] for current seller including drafts/history |

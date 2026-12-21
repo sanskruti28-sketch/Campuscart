@@ -48,7 +48,8 @@ export function AccountForm() {
     try {
       if (page === 'login') {
         await signIn(fields);
-        navigate('/account');
+        const next = new URLSearchParams(location.search).get('next');
+        navigate(next === '/sell' || /^\/items\/[a-f0-9]{24}$/.test(next ?? '') ? next : '/account');
       } else {
         await api(`/auth/${page}`, { method: 'POST', body: fields });
         form.reset();

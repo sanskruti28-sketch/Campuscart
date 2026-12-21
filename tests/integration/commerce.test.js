@@ -128,6 +128,10 @@ test('moderation, discovery, protected photo, concurrent reservations and offlin
     .expect(201);
   const photo = uploaded.body.data.images[0].secureUrl;
   await request(app).get(photo).expect(401);
+  const guestItem = `/api/v1/catalog/${id}`;
+  const guestImage = `/api/v1/media/catalog/${id}/images/0`;
+  await request(app).get(guestItem).expect(404);
+  await request(app).get(guestImage).expect(404);
   await seller('post', `/listings/${id}/submit`).send({ expectedVersion: 1 }).expect(200);
   await admin('post', `/admin/listings/${id}/approve`)
     .send({ expectedVersion: 1, contentRevision: 1 })
@@ -137,6 +141,15 @@ test('moderation, discovery, protected photo, concurrent reservations and offlin
     .expect(200);
   const found = await buyer('get', '/listings?q=Calculus&minPriceMinor=100').expect(200);
   assert.equal(found.body.data[0].id, id);
+  const catalog = await request(app).get('/api/v1/catalog?q=Calculus').expect(200);
+  assert.deepEqual(catalog.body.data.map(row=>row.id), [id]);
+  const published = (await request(app).get(guestItem).expect(200)).body.data;
+  for (const field of ['seller','viewer','contact','moderation']) assert.equal(published[field], undefined);
+  assert.deepEqual(published.images,[{secureUrl:guestImage}]);
+  await request(app).get(guestImage).expect(200).expect('Content-Type', /webp/);
+  await request(app).get(`/api/v1/listings/${id}/contact`).expect(401);
+  await request(app).post('/api/v1/orders').send({listingId:id}).expect(401);
+  await request(app).post('/api/v1/listings').send({title:'New listing'}).expect(401);
   await buyer('get', photo.slice(7)).expect(200).expect('Content-Type', /webp/);
   await buyer('put', `/me/wishlist/${id}`).expect(201);
   const started = await buyer('post', '/conversations').send({ listingId: id }).expect(201);
@@ -219,6 +232,8 @@ test('moderation, discovery, protected photo, concurrent reservations and offlin
     other = win === buyer ? competitor : buyer;
   const order = race.find((r) => r.status === 201).body.data.id;
   await win('post', '/orders', key).send(input).expect(200);
+  await request(app).get(guestItem).expect(404);
+  await request(app).get(guestImage).expect(404);
   await win('post', '/orders', key)
     .send({ ...input, expectedPriceMinor: 25000 })
     .expect(409);

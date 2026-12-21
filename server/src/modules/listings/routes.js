@@ -45,7 +45,7 @@ export function listingRoutes(service, config, provider) {
   const send = (res, data, status = 200, meta = {}) =>
     res.status(status).json({ success: true, data, meta: { ...res.locals.meta, ...meta } });
   router.param('id', (req, res, next, value) => (id.safeParse(value).success ? next() : next(missing())));
-  router.get('/categories', auth(), async (req, res) =>
+  router.get('/categories', async (req, res) =>
     send(
       res,
       (await Category.find({ enabled: true }).sort('sortOrder')).map((c) => ({
@@ -57,6 +57,7 @@ export function listingRoutes(service, config, provider) {
     ),
   );
   const browse = (scope) => async (req, res) => {
+    const catalog = scope === 'market' || scope === 'guest';
     const query = parsed(
       z.strictObject({
         q: z.string().max(100).optional(),
@@ -67,7 +68,7 @@ export function listingRoutes(service, config, provider) {
         sort: z.enum(['newest', 'oldest', 'price_asc', 'price_desc']).default('newest'),
         cursor: z.string().max(200).optional(),
         limit: z.coerce.number().int().min(1).max(100).default(20),
-        ...(scope !== 'market' && {
+        ...(!catalog && {
           status: z
             .enum([
               'ACTIVE',
@@ -87,7 +88,7 @@ export function listingRoutes(service, config, provider) {
     if (query.minPriceMinor > query.maxPriceMinor)
       throw denied(422, 'INVALID_FILTER', 'Check the price range.');
     const filter = {};
-    if (scope === 'market') {
+    if (catalog) {
       filter.status = 'ACTIVE';
       filter.$expr = { $eq: ['$approvedRevision', '$contentRevision'] };
     } else if (query.status) filter.status = query.status;
@@ -103,7 +104,7 @@ export function listingRoutes(service, config, provider) {
     const { cursor, ...bound } = query;
     const sign = (n) =>
       createHmac('sha256', config.cursorKey)
-        .update(JSON.stringify([req.actor.id, scope, bound, n]))
+        .update(JSON.stringify([req.actor?.id ?? null, scope, bound, n]))
         .digest('base64url');
     let offset = 0;
     if (cursor) {
@@ -121,12 +122,12 @@ export function listingRoutes(service, config, provider) {
     }
     const sortField = query.sort.startsWith('price')
       ? 'priceMinor'
-      : scope === 'market'
+      : catalog
         ? 'publishedAt'
         : 'updatedAt';
     const dir = ['oldest', 'price_asc'].includes(query.sort) ? 1 : -1;
     const pipeline = [{ $match: filter }];
-    if (scope === 'market')
+    if (catalog)
       pipeline.push(
         {
           $lookup: {
@@ -170,6 +171,15 @@ export function listingRoutes(service, config, provider) {
     );
   };
   router.get('/listings', student, browse('market'));
+  router.get('/catalog', browse('guest'));
+  router.get('/catalog/:id', async (req,res) =>
+    send(res, await project(null, await currentListing(null, req.params.id)))
+  );
+  router.get('/media/catalog/:id/images/:index', async (req,res) => {
+    const item = await currentListing(null, req.params.id);
+    if (!/^[0-4]$/.test(req.params.index)) throw missing();
+    await stream(req,res,item.images[Number(req.params.index)]);
+  });
   router.get('/me/listings', student, browse('owner'));
   router.get('/admin/listings', admin, browse('admin'));
   for (const [path, access] of [
