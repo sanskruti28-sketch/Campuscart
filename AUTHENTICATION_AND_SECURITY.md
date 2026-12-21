@@ -78,10 +78,10 @@ Use bcrypt because it is explicitly selected in the project stack. OWASP prefers
 
 | Setting | Initial configurable default |
 | --- | --- |
-| Minimum password length | 15 Unicode code points (single-factor password login) |
+| Minimum password length | 8 Unicode code points for new or changed passwords |
 | Maximum accepted encoded password | 72 UTF-8 bytes (bcrypt input constraint; enforce lower if chosen library requires) |
 | Bcrypt cost | 12 after benchmarking; never below 10 |
-| Password rules | Allow spaces and passphrases; local common/compromised password blocklist; no mandatory character-class recipes or scheduled arbitrary rotation |
+| Password rules | Require at least one uppercase letter, decimal digit and punctuation mark or symbol. Spaces are allowed but do not count as special characters. Keep the local password blocklist; existing passwords remain valid for login. |
 | Verification challenge lifetime | 30 minutes |
 | Password reset challenge lifetime | 15 minutes |
 

@@ -86,7 +86,7 @@ test('browser: verification, moderation, offline reservation and handoff on desk
       working = false;
     }
   }, 150);
-  const password = randomBytes(22).toString('hex'),
+  const password = `A1!${randomBytes(22).toString('hex')}`,
     passwordHash = await bcrypt.hash(password, 10);
   for (const [name, role] of [
     ['Reviewer', 'admin'],
@@ -116,13 +116,20 @@ test('browser: verification, moderation, offline reservation and handoff on desk
     [],
   );
   const email = 'seller@campus-cart.test';
+  await expect(page.getByText('Accepted email domains: @campus-cart.test')).toBeVisible();
+  await expect(page.getByRole('button', {name:'Show password'})).toHaveCount(0);
+  const passwordField = page.getByLabel('Password', {exact:true});
+  await passwordField.fill('lowercase123');
+  assert.ok(await passwordField.evaluate(input => input.validity.patternMismatch));
+  await passwordField.fill('Q7#abcde');
+  assert.ok(await passwordField.evaluate(input => input.checkValidity()));
   await page.getByLabel('Full name').fill('Seller');
   await page.getByLabel('College email').fill(email);
   await page.getByLabel('Password', { exact: true }).fill(password);
   await page.getByLabel('Confirm password').fill(password);
   await page.getByRole('checkbox').check();
   await page.getByRole('button', { name: 'Create student account' }).click();
-  await expect(page.getByRole('status')).toContainText('Request accepted');
+  await expect(page.getByRole('status')).toContainText('Registration request accepted');
   await expect.poll(() => mail.has(email)).toBe(true);
   await page.goto(mail.get(email).match(/http:\S+/)[0]);
   await page.getByLabel('Password', { exact: true }).fill(password);

@@ -18,13 +18,20 @@ const labels = {
   passwordConfirmation: 'Confirm password',
   acceptTerms: 'I accept the closed-test terms and privacy notice.',
 };
+const passwordHint = 'Use at least 8 characters, including an uppercase letter, a number, and a special character (such as ! or #). Maximum: 72 UTF-8 bytes.';
+const newPasswordProps = {
+  pattern: String.raw`(?=.*\p{Lu})(?=.*\p{Nd})(?=.*[\p{P}\p{S}]).{8,}`,
+  title: passwordHint,
+  'aria-describedby': 'password-rules',
+};
 export function AccountForm() {
   const { page } = useParams();
   const navigate = useNavigate();
   const spec = pages[page];
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
-  const [show, setShow] = useState(false);
+  const options = useData(page === 'register' ? '/auth/registration-options' : null);
+  const createsPassword = ['register', 'reset-password'].includes(page);
   const [token] = useState(() => new URLSearchParams(location.hash.slice(1)).get('token'));
   useEffect(() => {
     if (location.hash) history.replaceState(history.state, '', location.pathname);
@@ -41,6 +48,11 @@ export function AccountForm() {
     if (busy) return;
     const form = event.currentTarget;
     const fields = Object.fromEntries(new FormData(form));
+    if (createsPassword && fields.password !== fields.passwordConfirmation) {
+      setMessage('The passwords do not match.');
+      form.elements.passwordConfirmation.focus();
+      return;
+    }
     if (page === 'register') fields.acceptTerms = !!fields.acceptTerms;
     if (['verify-email', 'reset-password'].includes(page)) fields.token = token;
     setBusy(true);
@@ -55,6 +67,7 @@ export function AccountForm() {
         form.reset();
         setMessage(
           {
+            register: 'Registration request accepted. Check your college inbox for verification instructions. If you already verified your account, log in.',
             'verify-email': 'Email verified. You can now log in.',
             'reset-password': 'Password changed. Log in again.',
           }[page] ?? 'Request accepted. Check your college mailbox for an eligible account.',
@@ -72,7 +85,7 @@ export function AccountForm() {
       <h1>{spec[0]}</h1>
       <form onSubmit={submit}>
         {spec.slice(1).map((key) => (
-          <label key={key}>
+          <React.Fragment key={key}><label>
             {labels[key]}
             <input
               name={key}
@@ -82,11 +95,13 @@ export function AccountForm() {
                   ? 'checkbox'
                   : key === 'email'
                     ? 'email'
-                    : key.startsWith('password') && !show
+                     : key.startsWith('password')
                       ? 'password'
                       : 'text'
               }
               maxLength={key === 'name' ? 100 : 254}
+              {...(createsPassword && key === 'password' && newPasswordProps)}
+              {...(page === 'register' && key === 'email' && options.data && {'aria-describedby':'college-email-domains'})}
               autoComplete={
                 key === 'email'
                   ? 'email'
@@ -100,15 +115,12 @@ export function AccountForm() {
               }
             />
           </label>
+            {page === 'register' && key === 'email' && options.data && (
+              <small id="college-email-domains">Accepted email domains: {options.data.emailDomains.map(d => `@${d}`).join(', ')}</small>
+            )}
+            {createsPassword && key === 'password' && <small id="password-rules">{passwordHint}</small>}
+          </React.Fragment>
         ))}
-        {spec.includes('password') && (
-          <button type="button" onClick={() => setShow(!show)}>
-            {show ? 'Hide' : 'Show'} password
-          </button>
-        )}
-        {['register', 'reset-password'].includes(page) && (
-          <p>Use a unique passphrase: at least 15 characters and no more than 72 UTF-8 bytes.</p>
-        )}
         {page === 'register' && (
           <details>
             <summary>Closed-test terms and privacy notice</summary>Use only synthetic account details. Your
@@ -358,10 +370,12 @@ export function Dashboard() {
                 name={key}
                 type="password"
                 autoComplete={key === 'currentPassword' ? 'current-password' : 'new-password'}
+                {...(key === 'password' && newPasswordProps)}
                 required
               />
             </label>
           ))}
+          <p id="password-rules">{passwordHint}</p>
           <button disabled={busy}>Change password and sign out</button>
         </form>
       </details>

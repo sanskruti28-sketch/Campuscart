@@ -138,6 +138,7 @@ Never return passwordHash, challenge digests, session refresh digests, raw JWTs 
 
 | Method and route | Access | Request body | Success / behavior |
 | --- | --- | --- | --- |
+| GET /auth/registration-options | P | — | 200 {emailDomains}: configured exact email domains accepted for student registration |
 | POST /auth/register | P | name, email, password, passwordConfirmation, acceptTerms=true | 202 generic verification response for eligible address; create/reuse pending student and enqueue verification; no role input |
 | POST /auth/verify-email | P | token | 200 verified result; atomically consume valid challenge; never issues admin role |
 | POST /auth/resend-verification | P | email | 202 generic response; rate-limited rotate/enqueue for eligible pending account |

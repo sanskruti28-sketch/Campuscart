@@ -28,6 +28,9 @@ export function authRoutes(service, config) {
       handler: (req, res, next) => next(denied(429, 'RATE_LIMITED', 'Too many requests. Try again later.')),
     });
   router.use('/auth', limiter(120));
+  router.get('/auth/registration-options', (req, res) =>
+    success(res, { emailDomains: config.domains }),
+  );
   function action(path, fields, fn, limit = 10) {
     router.post(
       `/auth/${path}`,

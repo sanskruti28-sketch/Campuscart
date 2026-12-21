@@ -8,6 +8,15 @@
       "name": "auth",
       "item": [
         {
+          "name": "GET /auth/registration-options",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/auth/registration-options",
+            "header": [],
+            "description": "—"
+          }
+        },
+        {
           "name": "POST /auth/register",
           "request": {
             "method": "POST",

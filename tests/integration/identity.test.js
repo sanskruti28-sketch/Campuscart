@@ -27,7 +27,7 @@ test('register, verify, rotate, logout, reset and deny revoked access with real 
   const post = (path) =>
     request(app).post(`/api/v1/auth/${path}`).set('Origin', config.origin).set('X-CSRF-Protection', '1');
   const email = 'student@campus-cart.test',
-    password = randomBytes(24).toString('hex');
+    password = `A1!${randomBytes(24).toString('hex')}`;
   const registration = {
     name: 'Test Student',
     email,
@@ -41,7 +41,9 @@ test('register, verify, rotate, logout, reset and deny revoked access with real 
   await post('register')
     .send({ ...registration, email: 'user@outside.test' })
     .expect(422);
-  await post('register').send(registration).expect(202);
+  const options = await request(app).get('/api/v1/auth/registration-options').expect(200);
+  assert.deepEqual(options.body.data.emailDomains, config.domains);
+  await post('register').send({...registration, email:`  ${email.toUpperCase()}  `}).expect(202);
   await post('login').send({ email, password }).expect(403);
   async function deliveredToken(purpose) {
     const event = await Outbox.findOne({ 'payload.purpose': purpose }).sort({ _id: -1 });
@@ -70,7 +72,7 @@ test('register, verify, rotate, logout, reset and deny revoked access with real 
   await post('logout').set('Cookie', refreshed.headers['set-cookie'][0].split(';')[0]).send({}).expect(200);
   await me().expect(401);
   await post('forgot-password').send({ email }).expect(202);
-  const newPassword = randomBytes(20).toString('hex');
+  const newPassword = `B2#${randomBytes(20).toString('hex')}`;
   await post('reset-password')
     .send({ token: await deliveredToken('reset'), password: newPassword, passwordConfirmation: newPassword })
     .expect(200);

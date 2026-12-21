@@ -14,9 +14,13 @@ const hash = (value) => createHash('sha256').update(value).digest('hex');
 const transact = (fn) => mongoose.connection.transaction(fn);
 const dummyHash = await bcrypt.hash(randomUUID(), 12);
 export function passwordPolicy(value, confirmation) {
+  if (value !== confirmation)
+    throw denied(422, 'INVALID_PASSWORD', 'The passwords do not match.');
   if (
-    value !== confirmation ||
-    [...value].length < 15 ||
+    [...value].length < 8 ||
+    !/\p{Lu}/u.test(value) ||
+    !/\p{Nd}/u.test(value) ||
+    !/[\p{P}\p{S}]/u.test(value) ||
     Buffer.byteLength(value) > 72 ||
     value.includes('\0') ||
     /^(.)\1+$/u.test(value) ||
@@ -25,7 +29,7 @@ export function passwordPolicy(value, confirmation) {
     throw denied(
       422,
       'INVALID_PASSWORD',
-      'Use a unique passphrase of at least 15 characters, at most 72 UTF-8 bytes, and enter it twice.',
+      'Use at least 8 characters, including an uppercase letter, a number, and a special character (such as ! or #). Maximum: 72 UTF-8 bytes.',
     );
   }
 }
@@ -94,7 +98,7 @@ export function identityService(config) {
   }
   async function register(input) {
     if (!config.domains.includes(input.email.split('@')[1]))
-      throw denied(422, 'INVALID_COLLEGE_EMAIL', 'Use an eligible college email.');
+      throw denied(422, 'INVALID_COLLEGE_EMAIL', `Use a college email ending in ${config.domains.map(d => `@${d}`).join(' or ')}.`);
     passwordPolicy(input.password, input.passwordConfirmation);
     const passwordHash = await bcrypt.hash(input.password, 12);
     try {
