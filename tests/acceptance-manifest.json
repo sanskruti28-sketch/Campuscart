@@ -451,7 +451,9 @@
     "id": "DEP-06",
     "source": "DEPLOYMENT_AND_ENVIRONMENT.md",
     "requirement": "Actual staging Razorpay test success/failure/webhook + private Cloudinary + approved SMTP qualification; no real money, public private image or verification bypass",
-    "status": "NOT_STARTED",
+    "status": "BLOCKED",
+    "owner": "Staging operator",
+    "remaining": "Provide approved staging access, Razorpay Test merchant and webhook registration, private Cloudinary account and controlled SMTP sender/inbox; exercise each provider there.",
     "tests": [],
     "evidence": []
   },
@@ -675,9 +677,12 @@
     "id": "INT-02",
     "source": "REALTIME_AND_EXTERNAL_INTEGRATIONS.md",
     "requirement": "Persistent chat with same retry ID from REST/socket results in one Message; changed content conflicts.",
-    "status": "NOT_STARTED",
-    "tests": [],
-    "evidence": []
+    "status": "PASS",
+    "testedCommit": "337f4f6e43665c1f367fbc3d0fdee26b24bfb5a2",
+    "environment": "Windows loopback, MongoDB 8.0.16 replica set, Socket.IO and REST",
+    "implementation": ["server/src/modules/messaging/service.js"],
+    "tests": ["tests/integration/commerce.test.js"],
+    "evidence": ["Socket send acknowledged; REST replay returned 200; history contained one message; changed body with same ID returned 409."]
   },
   {
     "id": "INT-03",
@@ -707,9 +712,12 @@
     "id": "INT-06",
     "source": "REALTIME_AND_EXTERNAL_INTEGRATIONS.md",
     "requirement": "Read cursor cannot regress across tabs; count incoming visible messages only; redacted messages and private unread state respected.",
-    "status": "NOT_STARTED",
-    "tests": [],
-    "evidence": []
+    "status": "PASS",
+    "testedCommit": "337f4f6e43665c1f367fbc3d0fdee26b24bfb5a2",
+    "environment": "Windows loopback, MongoDB 8.0.16 replica set, REST",
+    "implementation": ["server/src/modules/messaging/service.js"],
+    "tests": ["tests/integration/commerce.test.js"],
+    "evidence": ["Two messages yielded counts 2 for recipient and 0 for sender; removal reduced recipient count to 1. Read requests for sequence 2 then 1 both returned sequence 2 and zero unread."]
   },
   {
     "id": "INT-07",
@@ -843,9 +851,12 @@
     "id": "E2E-07",
     "source": "USER_WORKFLOWS.md",
     "requirement": "Offline arrangement, direct-payment acknowledgments and handoff: No online-charge API invocation; separate acknowledgment and completion records.",
-    "status": "NOT_STARTED",
-    "tests": [],
-    "evidence": []
+    "status": "PASS",
+    "testedCommit": "337f4f6e43665c1f367fbc3d0fdee26b24bfb5a2",
+    "environment": "Windows loopback, Chromium, MongoDB 8.0.16 replica set; fixture media and controlled verification inbox",
+    "implementation": ["client/src/Marketplace.jsx", "server/src/modules/orders/service.js"],
+    "tests": ["tests/e2e/journeys.test.js", "tests/integration/commerce.test.js"],
+    "evidence": ["Both students performed payment and handoff acknowledgments. Browser showed COMPLETED; database contained a completed order for 12525 paise. Integration asserted SOLD, OFFLINE_ACKNOWLEDGED, released claim and zero provider creates."]
   },
   {
     "id": "E2E-08",

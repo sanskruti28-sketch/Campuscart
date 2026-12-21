@@ -185,5 +185,10 @@ test('browser: verification, moderation, offline reservation and handoff on desk
   }
   await expect(page.getByText(/Order: COMPLETED/)).toBeVisible();
   assert.equal(await Order.countDocuments({ status: 'COMPLETED', amountMinor: 12525 }), 1);
+  await buyer.goto(`${origin}/account`);
+  const activity = buyer.getByRole('region', { name: 'Marketplace activity' });
+  await expect(activity.getByRole('heading', { name: 'Purchases' })).toBeVisible();
+  const totals = activity.locator('dl > div').filter({ has: buyer.getByText('Completed', { exact: true }) });
+  await expect(totals.locator('dd')).toHaveText(['1', '0']);
   assert.ok((await Outbox.countDocuments()) > 0);
 });

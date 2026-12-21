@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api, restore, signIn, signOut } from './api.js';
-import { Photo } from './Marketplace.jsx';
+import { Photo, useData } from './Marketplace.jsx';
 
 const pages = {
   register: ['Create student account', 'name', 'email', 'password', 'passwordConfirmation', 'acceptTerms'],
@@ -131,6 +131,53 @@ export function AccountForm() {
     </main>
   );
 }
+function StudentActivity() {
+  const activity = useData('/me/dashboard');
+  if (activity.loading) return <p role="status">Loading marketplace activity…</p>;
+  if (activity.error)
+    return (
+      <p role="alert">
+        {activity.error} <button onClick={activity.reload}>Retry activity</button>
+      </p>
+    );
+  const { buying, selling, unreadConversations, unreadNotifications } = activity.data;
+  const orderCounts = (counts) => (
+    <dl>
+      {Object.entries({
+        RESERVED: 'Reserved',
+        CONFIRMED: 'Awaiting handoff',
+        REVIEW_REQUIRED: 'Needs review',
+        COMPLETED: 'Completed',
+        CANCELLED: 'Cancelled',
+        EXPIRED: 'Expired',
+      }).map(([status, label]) => (
+        <div key={status}>
+          <dt>{label}</dt>
+          <dd>{counts[status] ?? 0}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+  return (
+    <section aria-label="Marketplace activity">
+      <h2>Purchases</h2>
+      {orderCounts(buying.countByStatus)}
+      <Link to="/wishlist">Wishlist ({buying.wishlistCount})</Link>
+      <h2>Sales</h2>
+      {orderCounts(selling.orderCountByStatus)}
+      <p>
+        Draft listings: {selling.listingCountByStatus.DRAFT ?? 0}. Awaiting moderation:{' '}
+        {selling.listingCountByStatus.PENDING_REVIEW ?? 0}. Changes requested:{' '}
+        {selling.listingCountByStatus.REJECTED ?? 0}.
+      </p>
+      <nav>
+        <Link to="/sell">Create listing</Link>
+        <Link to="/messages">Unread conversations ({unreadConversations})</Link>
+        <Link to="/notifications">Unread notifications ({unreadNotifications})</Link>
+      </nav>
+    </section>
+  );
+}
 export function Dashboard() {
   const [user, setUser] = useState(null);
   const [error, setError] = useState('');
@@ -173,6 +220,7 @@ export function Dashboard() {
           </>
         )}
       </nav>
+      {user.role === 'student' && <StudentActivity />}
       <h2>Profile and contact preferences</h2>
       <form
         onSubmit={async (e) => {
