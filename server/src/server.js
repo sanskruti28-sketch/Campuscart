@@ -3,9 +3,9 @@ import { configure } from './config.js';
 import { connect, verifyDatabase } from './database.js';
 import { createApp } from './app.js';
 import { identityService } from './modules/auth/service.js';
-import { User } from './modules/auth/models.js';
 import { dispatchOne } from './outbox.js';
-import nodemailer from 'nodemailer';
+import { createEmailService } from './email.js';
+import { createEmailHandlers } from './emailOutbox.js';
 import { cloudAdapter, recoverUpload, cleanupAsset } from './modules/listings/media.js';
 import { Order } from './modules/orders/models.js';
 import { expireOne } from './modules/orders/service.js';
@@ -30,30 +30,10 @@ try {
   const identity = identityService(config);
   const payments = razorpayAdapter(config.payments);
   const media = cloudAdapter(process.env);
-  const mail =
-    process.env.SMTP_HOST &&
-    nodemailer.createTransport({
-      host: process.env.SMTP_HOST,
-      port: Number(process.env.SMTP_PORT),
-      secure: Number(process.env.SMTP_PORT) === 465,
-      requireTLS: true,
-      connectionTimeout: 8000,
-      socketTimeout: 10000,
-      auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASSWORD },
-    });
-  const send = (to, subject, text) => mail.sendMail({ from: process.env.SMTP_FROM, to, subject, text });
-  const handlers = {
-    CHALLENGE_EMAIL: (event) => identity.deliver(event, send),
-    PASSWORD_CHANGED: async (event) => {
-      const user = await User.findById(event.payload.userId);
-      if (user)
-        await send(
-          user.email,
-          'Campus Cart security notice',
-          'Your password was changed. Sign in again to continue.',
-        );
-    },
-  };
+  const email = config.email ? createEmailService(config.email) : null;
+  const emailHandlers = email
+    ? createEmailHandlers({ email, identity, origin: config.origin })
+    : null;
   let active = false;
   const timer = setInterval(async () => {
     if (active || draining) return;
@@ -67,7 +47,7 @@ try {
         .select('_id')
         .limit(20);
       for (const order of expired) await expireOne(order.id);
-      if (mail) await dispatchOne(handlers);
+      if (emailHandlers) await dispatchOne(emailHandlers);
       await dispatchOne({ NOTICE: socket.notify });
       if (media) {
         await dispatchOne({ CLEAN_MEDIA: (event) => cleanupAsset(media, event) });

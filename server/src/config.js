@@ -1,4 +1,5 @@
 import { paymentConfig } from './modules/payments/provider.js';
+import { emailConfig } from './email.js';
 export function configure(env) {
   const staging = env.APP_ENV === 'staging';
   if (!['ci', 'local', 'staging'].includes(env.APP_ENV)) throw Error('Campus pilot is not approved');
@@ -47,6 +48,8 @@ export function configure(env) {
       if (!env[key]) throw Error('Staging requires configured providers');
   } else if (uri.protocol !== 'mongodb:' || uri.hostname !== '127.0.0.1' || uri.username || uri.password)
     throw Error('Expected loopback database');
+  const email = emailConfig(env);
+  if (staging && !email) throw Error('Staging requires configured providers');
   const port = Number(env.PORT ?? 4000);
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw Error('Invalid port');
   const secrets = [
@@ -78,6 +81,7 @@ export function configure(env) {
     uri: env.MONGODB_URI,
     domains,
     reservationSeconds,
+    email,
     payments: paymentConfig(env),
     keys: { access: Buffer.from(secrets[0], 'hex'), refresh: Buffer.from(secrets[1], 'hex') },
     outboxKey: Buffer.from(secrets[2], 'hex'),

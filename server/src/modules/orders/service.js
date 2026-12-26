@@ -4,6 +4,7 @@ import { Listing } from '../listings/models.js';
 import { User } from '../auth/models.js';
 import { Category } from '../../database.js';
 import { enqueue } from '../../outbox.js';
+import { enqueueEmail } from '../../emailOutbox.js';
 import { denied } from '../auth/service.js';
 import { missing, conflict } from '../listings/service.js';
 import { Report } from '../admin/models.js';
@@ -25,14 +26,29 @@ export async function recordOrder(order, actor, type, previous, session) {
     ],
     { session },
   );
-  for (const userId of [order.buyerId, order.sellerId])
-    await enqueue(session, `${order.id}:${eventKey}:${userId}`, 'NOTICE', {
+  for (const userId of [order.buyerId, order.sellerId]) {
+    const eventBase = `${order.id}:${eventKey}:${userId}`;
+    await enqueue(session, eventBase, 'NOTICE', {
       userId,
       targetType: 'ORDER',
       targetId: order.id,
       type: 'ORDER_UPDATED',
       title: `Order ${order.status.toLowerCase().replaceAll('_', ' ')}`,
     });
+    await enqueueEmail(session, `email:${eventBase}`, userId, 'ORDER_UPDATE', {
+      orderId: order.id,
+      side: userId.equals(order.buyerId) ? 'buyer' : 'seller',
+      title: order.itemSnapshot.title,
+      status: order.status,
+      previousStatus: previous,
+      eventType: type,
+      amountMinor: order.amountMinor,
+      currency: order.currency,
+      paymentMethod: order.paymentMethod,
+      paymentStatus: order.paymentStatus,
+      reservationExpiresAt: order.reservation?.expiresAt?.toISOString?.() ?? null,
+    });
+  }
 }
 export async function reserve(actor, input, session, config) {
   const item = await Listing.findOne({

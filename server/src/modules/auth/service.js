@@ -92,8 +92,12 @@ export function identityService(config) {
     const path = p.purpose === 'verify' ? 'verify-email' : 'reset-password';
     await send(
       user.email,
-      `Campus Cart: ${path}`,
-      `Open ${config.origin}/${path}#token=${token}\nIf you did not request this email, ignore it.`,
+      p.purpose === 'verify' ? 'EMAIL_VERIFICATION' : 'PASSWORD_RESET',
+      {
+        name: user.name,
+        url: `${config.origin}/${path}#token=${token}`,
+        expiresMinutes: p.purpose === 'verify' ? 30 : 15,
+      },
     );
   }
   async function register(input) {

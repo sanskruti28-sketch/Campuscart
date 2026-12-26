@@ -30,11 +30,13 @@ Visit **http://127.0.0.1:5173**. Use that exact origin for login and refresh. Ex
 | `APP_ENV`, `APP_ORIGIN`, `PORT`, `MONGODB_URI`, `MONGODB_DB_NAME` | Local/CI environment identity, exact browser origin and isolated transaction-capable database |
 | `COLLEGE_EMAIL_DOMAINS` | Exact allowed domains. `campus-cart.test` is synthetic, **not** an approved TCET domain |
 | `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, `CURSOR_SIGNING_KEY`, `AUTH_OUTBOX_ENCRYPTION_KEY` | Independent 32-byte hex values generated locally |
-| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM` | Approved TLS SMTP sender and controlled mailbox for verification and recovery. Without SMTP, challenges remain queued; registration does not bypass verification |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM` | Gmail SMTP (`smtp.gmail.com`, port 465) with sender `cyph3r.spam@gmail.com`. Keep the Google App Password only in ignored `server/.env`; `.env.example` leaves `SMTP_PASSWORD` blank, which disables delivery locally and keeps challenge and transactional mail queued. Registration never bypasses verification |
 | `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` | Backend-only credentials for authenticated image uploads. Without them, drafts can be saved but uploads are unavailable |
 | `PAYMENT_MODE` | Must be `TEST` |
 | `RAZORPAY_TEST_KEY_ID`, `RAZORPAY_TEST_KEY_SECRET`, `RAZORPAY_TEST_WEBHOOK_SECRET`, `RAZORPAY_TEST_ACCOUNT_ID`, `ONLINE_TEST_MAX_AMOUNT_MINOR` | Supply a complete approved test configuration or leave all blank. Checkout is unavailable without it; offline orders do not use the provider |
 | `RESERVATION_TTL_SECONDS` | Server-side reservation duration (default 900 seconds) |
+
+The backend centralizes Nodemailer delivery in `server/src/email.js`. Verification, password reset, password-changed security notices, order/reservation updates, listing moderation, report decisions and account-status notices are rendered as plain-text templates and dispatched through the durable outbox to recipients looked up from stored user records. Chat messages remain in-app notifications only. With `SMTP_PASSWORD` blank, delivery is disabled and queued events are retained; temporary SMTP failures retry with exponential backoff and exhausted events are dead-lettered.
 
 The controlled adapters and mailbox used in automated tests are injected by the tests. They are not runtime alternatives for successful Cloudinary, SMTP or Razorpay operations.
 

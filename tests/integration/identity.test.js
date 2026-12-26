@@ -47,12 +47,13 @@ test('register, verify, rotate, logout, reset and deny revoked access with real 
   await post('login').send({ email, password }).expect(403);
   async function deliveredToken(purpose) {
     const event = await Outbox.findOne({ 'payload.purpose': purpose }).sort({ _id: -1 });
-    let text;
-    await identity.deliver(event, async (to, subject, body) => {
+    let url;
+    await identity.deliver(event, async (to, template, data) => {
       assert.equal(to, email);
-      text = body;
+      assert.equal(template, purpose === 'verify' ? 'EMAIL_VERIFICATION' : 'PASSWORD_RESET');
+      url = data.url;
     });
-    const token = text.match(/#token=(\S+)/)[1];
+    const token = url.match(/#token=(\S+)/)[1];
     assert.ok(!JSON.stringify(event.toObject()).includes(token));
     return token;
   }

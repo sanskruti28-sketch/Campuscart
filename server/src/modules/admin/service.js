@@ -7,6 +7,7 @@ import { conversationFor } from '../messaging/service.js';
 import { currentListing, missing, conflict } from '../listings/service.js';
 import { partyFilter, recordOrder } from '../orders/service.js';
 import { enqueue } from '../../outbox.js';
+import { enqueueEmail } from '../../emailOutbox.js';
 import { denied } from '../auth/service.js';
 export const userDTO = (u) => ({
   id: u.id,
@@ -119,6 +120,10 @@ export async function reviewReport(actor, id, action, input, session, requestId)
         targetId: r.id,
         title: `Your report was ${r.status.toLowerCase()}`,
       });
+      await enqueueEmail(session, `email:report:${id}:${r.status}`, r.reporterId, 'REPORT_DECISION', {
+        reportId: r.id,
+        status: r.status,
+      });
     }
   }
   r.version++;
@@ -171,6 +176,13 @@ export async function changeStatus(actor, id, action, input, session, config, re
       await recordOrder(order, null, 'PARTICIPANT_RESTRICTED', prev, session);
     }
   }
+  await enqueueEmail(
+    session,
+    `email:account:${id}:${user.authVersion}`,
+    user._id,
+    'ACCOUNT_STATUS_SECURITY',
+    { status: user.status, action },
+  );
   await Audit.create(
     [
       {

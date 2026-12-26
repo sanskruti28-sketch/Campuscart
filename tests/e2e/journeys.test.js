@@ -80,7 +80,8 @@ test('browser: verification, moderation, offline reservation and handoff on desk
     try {
       await dispatchOne({
         NOTICE: gateway.notify,
-        CHALLENGE_EMAIL: (event) => identity.deliver(event, async (to, subject, body) => mail.set(to, body)),
+        CHALLENGE_EMAIL: (event) =>
+          identity.deliver(event, async (to, template, data) => mail.set(to, data.url)),
       });
     } finally {
       working = false;

@@ -5,6 +5,7 @@ import { User } from '../auth/models.js';
 import { denied } from '../auth/service.js';
 import { Category } from '../../database.js';
 import { enqueue } from '../../outbox.js';
+import { enqueueEmail } from '../../emailOutbox.js';
 import { Order } from '../orders/models.js';
 import { recordOrder } from '../orders/service.js';
 
@@ -243,6 +244,12 @@ export async function mutateListing(actor, id, action, body, session, requestId)
       targetId: id,
       targetType: 'LISTING',
       title: `Listing ${action === 'approve' ? 'approved' : action === 'reject' ? 'rejected' : 'removed'}`,
+    });
+    await enqueueEmail(session, `email:review:${id}:${item.version}`, item.sellerId, 'LISTING_REVIEW', {
+      listingId: id,
+      title: item.title,
+      action,
+      status: item.status,
     });
   }
   item.version++;
