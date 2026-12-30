@@ -1,6 +1,6 @@
 # Ubuntu Staging Deployment Note
 
-Minimal checklist for deploying Campus Cart on bare-metal Ubuntu via **GHCR + Docker Compose (`127.0.0.1:4000`) + Tailscale Funnel**.
+Minimal checklist for deploying Campus Cart on bare-metal Ubuntu via **Docker Compose (`127.0.0.1:4000`, local build) + Tailscale Funnel**.
 
 ## 1. Local `.env` Validation Summary
 - All **23/23** required credentials are present and pass `configure(process.env)` for `APP_ENV=local` (`PAYMENT_MODE=TEST`, 3 distinct 64-char hex keys, `rzp_test_*` key format, SMTP, Supabase, Razorpay enabled).
@@ -47,18 +47,23 @@ ADMIN_NAME="<Admin Name>" ADMIN_EMAIL="<admin@tcetmumbai.in>" ADMIN_INITIAL_PASS
 
 ## 4. Deploy on Ubuntu
 
-1. Set your actual GHCR image in `docker-compose.yml` (replace `REPLACE-WITH-GITHUB-OWNER/campus-cart`) or export `CAMPUS_CART_IMAGE=ghcr.io/<github-owner>/<repo>:main`.
-2. Start **one** container (do not scale >1; workers and Socket.IO are in-process):
+1. Clone the repo (or run `git pull` for updates), keep **one** container (workers and Socket.IO are in-process):
    ```bash
+   git clone https://github.com/sanskruti28-sketch/Campuscart.git
+   cd Campuscart
+   # place your .env here
    chmod 600 .env
-   docker compose pull
-   docker compose up -d
+   docker compose up --build -d
    ```
-3. Expose port `4000` over HTTPS via Tailscale Funnel:
+   For later updates:
+   ```bash
+   git pull && docker compose up --build -d
+   ```
+2. Expose port `4000` over HTTPS via Tailscale Funnel:
    ```bash
    tailscale funnel --bg http://127.0.0.1:4000
    ```
-4. Register Razorpay **TEST** webhook URL:
+3. Register Razorpay **TEST** webhook URL:
    ```text
    https://<node>.<tailnet>.ts.net/api/v1/webhooks/razorpay
    ```

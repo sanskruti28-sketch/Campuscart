@@ -7,7 +7,7 @@
 #   tailscale funnel --bg http://127.0.0.1:4000
 services:
   app:
-    image: ${CAMPUS_CART_IMAGE:-ghcr.io/sanskruti28-sketch/campuscart:main}
+    build: .
     restart: unless-stopped
     env_file:
       - .env

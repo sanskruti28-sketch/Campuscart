@@ -105,15 +105,16 @@ All settings are documented in [server/.env.example](server/.env.example) and st
 
 ## Deployment
 
-### Primary: Single-Origin Ubuntu + GHCR + Docker Compose + Tailscale Funnel
+### Primary: Single-Origin Ubuntu + Docker Compose + Tailscale Funnel
 
 See [note.md](note.md) and [docs/operations/DEPLOYMENT_AND_ENVIRONMENT.md](docs/operations/DEPLOYMENT_AND_ENVIRONMENT.md) §6.2.
 
-1. Push to `main` — [`.github/workflows/docker-publish.yml`](.github/workflows/docker-publish.yml) builds the multi-stage [`Dockerfile`](Dockerfile) and publishes `ghcr.io/<owner>/<repo>:main` and `:sha-<short>`.
-2. On Ubuntu, keep private `.env` (`chmod 600`) next to [`docker-compose.yml`](docker-compose.yml) (bound strictly to `127.0.0.1:4000:4000`), run **one** container:
+1. Clone the repo on Ubuntu and keep private `.env` (`chmod 600`) next to [`docker-compose.yml`](docker-compose.yml) (bound strictly to `127.0.0.1:4000:4000`).
+2. Build and start **one** container using [`Dockerfile`](Dockerfile):
    ```bash
-   docker compose pull && docker compose up -d
+   docker compose up --build -d
    ```
+   For later updates: `git pull && docker compose up --build -d`.
 3. Expose over HTTPS via Tailscale Funnel:
    ```bash
    tailscale funnel --bg http://127.0.0.1:4000
