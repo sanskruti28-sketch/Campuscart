@@ -11,48 +11,69 @@ export async function resolveOrder(actor, id, input, session, requestId) {
   if (!order) throw missing();
   if (order.status !== 'REVIEW_REQUIRED' || order.version !== input.expectedVersion) throw conflict();
   const item = await Listing.findById(order.listingId).session(session);
-  const held = order.holdsClaim && item?.claimOrderId?.equals(order._id) && !item.soldOrderId;
+  const held =
+    !!item &&
+    order.holdsClaim &&
+    item.claimOrderId?.equals(order._id) &&
+    !item.soldOrderId &&
+    !item.claimOrderId.equals(order.buyerId);
   if (order.holdsClaim && !held) throw conflict();
   const online = order.paymentMethod === 'ONLINE_TEST';
+  const acceptedOnline = async () =>
+    online &&
+    !!(await Attempt.findOne({
+      _id: order.acceptedPaymentAttemptId,
+      orderId: id,
+      status: 'SUCCEEDED',
+      acceptedForOrder: true,
+      acceptedAmountMinor: order.amountMinor,
+      amountRefundedMinor: 0,
+    }).session(session));
+  const checklist = await Checkout.findOne({ orderId: id }).session(session);
   if (input.decision === 'CANCEL_ORDER') {
     if (held) {
-      if (online) {
-        const c = await Checkout.findOne({ orderId: id }).session(session);
-        if (c && c.state !== 'CLOSED') throw conflict();
+      if (online && checklist && checklist.state !== 'CLOSED') {
+        // An admin-reviewed non-fulfilment closes the local checkout gate before
+        // releasing the claim. Verified provider facts remain on the order and
+        // any late capture can only enter review, never take a later claim.
+        checklist.state = 'CLOSED';
+        await checklist.save({ session });
       }
       await release(order, item, false, session, { reconciled: true });
     } else {
       order.status = 'CANCELLED';
       order.cancelledAt = new Date();
     }
+    order.reviewReason = undefined;
   } else {
+    if (!held) throw conflict();
     if (
-      !held ||
-      item.status !== 'RESERVED' ||
-      item.approvedRevision !== item.contentRevision ||
-      !(await Category.exists({ _id: item.categoryId, enabled: true }).session(session))
+      (input.decision === 'RETURN_TO_CONFIRMED' &&
+        (item.status !== 'RESERVED' ||
+          item.approvedRevision !== item.contentRevision ||
+          !(await Category.exists({ _id: item.categoryId, enabled: true }).session(session)))) ||
+      (input.decision === 'COMPLETE_ORDER' &&
+        !['RESERVED', 'REMOVED'].includes(item.status)) ||
+      (input.decision === 'COMPLETE_ORDER' &&
+        item.status === 'RESERVED' &&
+        (item.approvedRevision !== item.contentRevision ||
+          !(await Category.exists({ _id: item.categoryId, enabled: true }).session(session))))
     )
       throw conflict();
     for (const uid of [order.buyerId, order.sellerId])
       if (
         !(await User.findOneAndUpdate(
-          { _id: uid, status: 'ACTIVE', emailVerifiedAt: { $type: 'date' } },
+          { _id: uid, status: 'ACTIVE', role: 'student', emailVerifiedAt: { $type: 'date' } },
           { $inc: { eligibilityVersion: 1 } },
           { session },
         ))
       )
         throw conflict();
     if (online) {
-      const paid = await Attempt.findOne({
-        _id: order.acceptedPaymentAttemptId,
-        orderId: id,
-        status: 'SUCCEEDED',
-        acceptedForOrder: true,
-        amountRefundedMinor: 0,
-      }).session(session);
-      if (!paid || order.paymentStatus !== 'TEST_SUCCEEDED') throw conflict();
+      if (!(await acceptedOnline()) || !checklist?.providerOrderId) throw conflict();
+      order.paymentStatus = 'TEST_SUCCEEDED';
     } else {
-      if (!order.offline.arrangementConfirmedAt) throw conflict();
+      if (!order.offline?.arrangementConfirmedAt) throw conflict();
       order.paymentStatus =
         order.offline.buyerPaidAt && order.offline.sellerReceivedAt
           ? 'OFFLINE_ACKNOWLEDGED'
@@ -67,9 +88,9 @@ export async function resolveOrder(actor, id, input, session, requestId) {
         !['OFFLINE_ACKNOWLEDGED', 'TEST_SUCCEEDED'].includes(order.paymentStatus)
       )
         throw conflict();
-      item.status = 'SOLD';
       item.soldOrderId = order._id;
       item.claimOrderId = undefined;
+      if (item.status === 'RESERVED') item.status = 'SOLD';
       item.version++;
       await item.save({ session });
       order.status = 'COMPLETED';
@@ -79,6 +100,7 @@ export async function resolveOrder(actor, id, input, session, requestId) {
       order.status = 'CONFIRMED';
       order.confirmedAt ??= new Date();
     }
+    order.reviewReason = undefined;
   }
   order.version++;
   await order.save({ session });

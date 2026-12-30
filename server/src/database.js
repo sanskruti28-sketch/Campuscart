@@ -14,8 +14,10 @@ const category = schema({
   name: String,
   enabled: Boolean,
   sortOrder: Number,
+  eligibilityVersion: { type: Number, default: 0 },
 });
 category.index({ slug: 1 }, { unique: true, name: 'category_slug' });
+category.index({ enabled: 1, sortOrder: 1 }, { name: 'category_enabled_order' });
 export const Category = mongoose.model('Category', category);
 export const Migration = mongoose.model('Migration', schema({ _id: String }));
 const outbox = schema({
@@ -60,11 +62,28 @@ export async function migrate() {
       { $setOnInsert: { _id: '001-foundation' } },
       { upsert: true, session },
     );
+    await Migration.updateOne(
+      { _id: '002-indexes' },
+      { $setOnInsert: { _id: '002-indexes' } },
+      { upsert: true, session },
+    );
   });
 }
 export async function verifyDatabase() {
-  if (!(await Migration.exists({ _id: '001-foundation' }))) throw Error('Database migration required');
+  for (const id of ['001-foundation', '002-indexes']) {
+    if (!(await Migration.exists({ _id: id }))) throw Error(`Database migration required: ${id}`);
+  }
   for (const model of Object.values(mongoose.models)) {
-    if ((await model.diffIndexes()).toCreate.length) throw Error('Database indexes required');
+    const diff = await model.diffIndexes();
+    if (diff.toCreate.length) throw Error(`Database indexes required for ${model.modelName}`);
+    if (diff.toDrop.length)
+      console.warn(
+        JSON.stringify({
+          level: 'warn',
+          event: 'db.unexpected_indexes',
+          model: model.modelName,
+          indexes: diff.toDrop,
+        }),
+      );
   }
 }

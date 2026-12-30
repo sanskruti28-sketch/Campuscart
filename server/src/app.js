@@ -1,6 +1,8 @@
 import express from 'express';
 import helmet from 'helmet';
+import path from 'node:path';
 import { randomUUID } from 'node:crypto';
+import { logEvent } from './lib/logger.js';
 import { authRoutes } from './modules/auth/routes.js';
 import { listingRoutes } from './modules/listings/routes.js';
 import { orderRoutes } from './modules/orders/routes.js';
@@ -8,14 +10,45 @@ import { paymentRoutes, webhook } from './modules/payments/routes.js';
 import { communicationRoutes } from './modules/messaging/routes.js';
 import { adminRoutes } from './modules/admin/routes.js';
 
-export function createApp({ ready, identity, config, media, payments }) {
+export function createApp({ ready, identity, config, media, payments, staticDir }) {
   const app = express();
   app.disable('x-powered-by');
-  app.use(helmet());
+  if (config?.trustProxyHops) app.set('trust proxy', config.trustProxyHops);
+  else if (config?.staging) app.set('trust proxy', 1);
+  app.use(
+    helmet({
+      contentSecurityPolicy: {
+        directives: {
+          defaultSrc: ["'self'"],
+          baseUri: ["'none'"],
+          objectSrc: ["'none'"],
+          frameAncestors: ["'none'"],
+          scriptSrc: ["'self'", 'https://checkout.razorpay.com'],
+          styleSrc: ["'self'", "'unsafe-inline'"],
+          imgSrc: ["'self'", 'blob:', 'data:'],
+          connectSrc: ["'self'", 'https://api.razorpay.com'],
+          frameSrc: ['https://api.razorpay.com', 'https://checkout.razorpay.com'],
+          formAction: ["'self'"],
+          upgradeInsecureRequests: config?.staging ? [] : null,
+        },
+      },
+    }),
+  );
   app.use((req, res, next) => {
+    const startedAt = Date.now();
     const requestId = randomUUID();
     res.set({ 'X-Request-ID': requestId, 'Cache-Control': 'no-store' });
     res.locals.meta = { requestId, serverTime: new Date().toISOString() };
+    res.on('finish', () => {
+      if (res.statusCode >= 500) {
+        logEvent('error', 'http.request_failed', {
+          requestId,
+          method: req.method,
+          status: res.statusCode,
+          durationMs: Date.now() - startedAt,
+        });
+      }
+    });
     next();
   });
   app.get('/api/v1/health/live', (_, res) =>
@@ -40,6 +73,22 @@ export function createApp({ ready, identity, config, media, payments }) {
   if (identity) app.use('/api/v1/orders/:id/payment', paymentRoutes(identity, config, payments));
   if (identity) app.use('/api/v1', communicationRoutes(identity, config));
   if (identity) app.use('/api/v1', adminRoutes(identity, config));
+  if (staticDir) {
+    app.use(
+      express.static(staticDir, {
+        index: false,
+        setHeaders(res, filePath) {
+          if (filePath.startsWith(path.join(staticDir, 'assets') + path.sep))
+            res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+          else res.setHeader('Cache-Control', 'no-store');
+        },
+      }),
+    );
+    app.get(/^\/(?!api(?:\/|$)|socket\.io(?:\/|$))/, (req, res) => {
+      res.setHeader('Cache-Control', 'no-store');
+      res.sendFile(path.join(staticDir, 'index.html'));
+    });
+  }
   app.use((_, res) =>
     res
       .status(404)
@@ -72,7 +121,13 @@ export function createApp({ ready, identity, config, media, payments }) {
           meta: res.locals.meta,
         });
     const status = [400, 413].includes(err.status) ? err.status : 500;
-    console.error(JSON.stringify({ requestId: res.locals.meta.requestId, status }));
+    logEvent('error', 'http.unhandled_error', {
+      requestId: res.locals.meta.requestId,
+      method: req.method,
+      status,
+      errorName: err?.name,
+      errorCode: typeof err?.code === 'string' || typeof err?.code === 'number' ? err.code : undefined,
+    });
     res
       .status(status)
       .json({

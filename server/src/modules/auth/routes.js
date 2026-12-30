@@ -31,14 +31,16 @@ export function authRoutes(service, config) {
   router.get('/auth/registration-options', (req, res) =>
     success(res, { emailDomains: config.domains }),
   );
+  const authKey = (req) => {
+    const ip = ipKeyGenerator(req.ip);
+    const addr =
+      typeof req.body?.email === 'string' ? req.body.email.slice(0, 254).trim().toLowerCase() : '';
+    return addr ? `${ip}:${addr}` : ip;
+  };
   function action(path, fields, fn, limit = 10) {
     router.post(
       `/auth/${path}`,
-      limiter(limit, (req) =>
-        typeof req.body?.email === 'string'
-          ? req.body.email.slice(0, 254).trim().toLowerCase()
-          : ipKeyGenerator(req.ip),
-      ),
+      limiter(limit, authKey),
       async (req, res) => {
         if (!req.is('application/json')) throw denied(415, 'UNSUPPORTED_MEDIA_TYPE', 'JSON required.');
         const parsed = z.strictObject(fields).safeParse(req.body);
@@ -106,7 +108,12 @@ export function authRoutes(service, config) {
     {},
     async (_, req, res) => {
       csrf(req);
-      sessionResponse(res, await service.refresh(req.cookies[cookie]));
+      try {
+        sessionResponse(res, await service.refresh(req.cookies[cookie]));
+      } catch (err) {
+        if (err?.status === 401) res.clearCookie(cookie, options);
+        throw err;
+      }
     },
     120,
   );
@@ -138,8 +145,7 @@ export function authRoutes(service, config) {
             whatsappEnabled: z.boolean().optional(),
             emailContactEnabled: z.boolean().optional(),
             whatsappNumber: z
-              .string()
-              .regex(/^\+[1-9]\d{6,14}$/)
+              .union([z.string().regex(/^\+[1-9]\d{6,14}$/), z.literal(''), z.null()])
               .optional(),
           })
           .optional(),

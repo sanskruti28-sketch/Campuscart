@@ -4,12 +4,12 @@
 Build a complete, responsive, college-exclusive second-hand marketplace for Thakur College of Engineering and Technology (TCET). Deliver a working end-to-end application, not a static UI prototype.
 
 ## Read first
-Read all 15 project documents before substantial implementation. Start with `PROJECT_OVERVIEW.md`, `PRODUCT_REQUIREMENTS.md`, `SYSTEM_ARCHITECTURE.md` and `UI_UX_SPECIFICATION.md`, then consult the remaining specifications as relevant. Treat approved requirements and decisions as authoritative. If documents conflict or an important requirement is unclear, report the issue and ask rather than silently inventing a decision.
+Read all project documents under `docs/` before substantial implementation. Start with `docs/product/PROJECT_OVERVIEW.md`, `docs/product/PRODUCT_REQUIREMENTS.md`, `docs/architecture/SYSTEM_ARCHITECTURE.md` and `docs/product/UI_UX_SPECIFICATION.md`, then consult the remaining specifications as relevant. Treat approved requirements and decisions as authoritative. If documents conflict or an important requirement is unclear, report the issue and ask rather than silently inventing a decision.
 
 ## Approved decisions
-- College: TCET; allowed email domain must be configurable.
+- College: TCET; allowed email domain: `tcetmumbai.in`, configurable through `COLLEGE_EMAIL_DOMAINS`.
 - Roles: `student` and `admin` only. A student can both buy and sell. Never create buyer/seller account roles.
-- Stack: React + Vite + Tailwind; Node.js + Express; MongoDB Atlas + Mongoose; JWT + bcrypt; Cloudinary; Razorpay; Socket.IO; Postman; Git/GitHub.
+- Stack: React + Vite + Tailwind; Node.js + Express; MongoDB Atlas + Mongoose; JWT + bcrypt; Supabase Storage; Razorpay; Socket.IO; Postman; Git/GitHub.
 - Architecture: modular monolith, not microservices.
 - Razorpay **TEST MODE ONLY**. Never enable live keys/payments or production deployment without explicit user approval.
 - Support online test checkout and direct offline buyer-seller payments. Offline payments are not processed by the platform and remain unverified until seller confirmation.
@@ -27,7 +27,7 @@ Read all 15 project documents before substantial implementation. Start with `PRO
 10. Validate order/payment state transitions server-side. Do not allow arbitrary client updates.
 11. Keep secrets in environment variables; commit only placeholder values in `.env.example`.
 12. Never expose password hashes, tokens, secrets or sensitive payment data in API responses or logs.
-13. Validate file type and size before Cloudinary upload; store URL and public ID.
+13. Validate file type and size before Supabase Storage upload to the private `product-images` bucket; store URL, path and asset identifiers.
 14. Add loading, empty, success and error states; make the interface responsive and accessible.
 15. Add tests for business rules, permissions, payment handling and important edge cases.
 16. Do not claim tests passed unless actually run. Update documentation when approved decisions or interfaces change.
@@ -42,6 +42,6 @@ Read all 15 project documents before substantial implementation. Start with `PRO
 - Standard Razorpay merchant checkout does not automatically split seller settlements. Any future live marketplace payouts require a separately approved, compliant settlement arrangement (such as Razorpay Route, subject to eligibility).
 
 ## Working method and completion
-Follow `IMPLEMENTATION_ROADMAP.md`. Before implementing a feature, review its requirements, workflow, data model, API and UI specification. Keep frontend/API contracts aligned. Run relevant tests and builds. At completion report files changed, features completed, commands/tests run, actual outcomes, known limitations and next steps.
+Follow `docs/operations/IMPLEMENTATION_ROADMAP.md`. Before implementing a feature, review its requirements, workflow, data model, API and UI specification. Keep frontend/API contracts aligned. Run relevant tests and builds. At completion report files changed, features completed, commands/tests run, actual outcomes, known limitations and next steps.
 
 A feature is done only when its end-to-end flow works, server-side rules are enforced, expected UI states exist, relevant tests pass, responsive behaviour is checked where applicable, and documentation is current.

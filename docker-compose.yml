@@ -1,0 +1,36 @@
+# Bare-metal Ubuntu single-origin deployment behind Tailscale Funnel.
+# Keep .env private (chmod 600) next to this file; never commit it.
+# Required in .env: APP_ENV=staging (binds 0.0.0.0 inside the container so
+# Docker's loopback port map works), PAYMENT_MODE=TEST, TRUST_PROXY_HOPS=1,
+# and APP_ORIGIN=https://<node>.<tailnet>.ts.net (no trailing slash).
+# Expose locally bound port 4000 with:
+#   tailscale funnel --bg http://127.0.0.1:4000
+services:
+  app:
+    image: ${CAMPUS_CART_IMAGE:-ghcr.io/sanskruti28-sketch/campuscart:main}
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      NODE_ENV: production
+      PORT: 4000
+      SERVE_STATIC: /app/client/dist
+    ports:
+      - "127.0.0.1:4000:4000"
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:4000/api/v1/health/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"

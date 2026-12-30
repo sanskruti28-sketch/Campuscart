@@ -18,7 +18,7 @@ test('lost upload response recovers once; stale attachment is cleaned without de
   await connect({ uri: db.getUri(), name: 'campuscart_ci_media' });
   await migrate();
   const actor = await User.create({
-    email: 'seller@campus-cart.test',
+    email: 'seller@tcetmumbai.in',
     name: 'Seller',
     role: 'student',
     status: 'ACTIVE',
@@ -38,20 +38,29 @@ test('lost upload response recovers once; stale attachment is cleaned without de
     async store(publicId) {
       uploads++;
       stored.set(publicId, {
-        public_id: publicId,
-        asset_id: randomUUID(),
-        type: 'authenticated',
-        resource_type: 'image',
+        path: publicId,
+        id: randomUUID(),
         format: 'webp',
-        width: 8,
-        height: 8,
-        version: 1,
+        version: '1',
       });
       throw Error('Response lost');
     },
-    lookup: async (publicId) => stored.get(publicId),
+    lookup: async (publicId) => stored.get(publicId) ?? null,
     remove: async (publicId) => stored.delete(publicId),
   };
+  await assert.rejects(
+    () =>
+      attach(
+        actor,
+        item.id,
+        randomUUID(),
+        0,
+        { mimetype: 'image/png', buffer: Buffer.from('not an image') },
+        provider,
+      ),
+    { status: 422, code: 'INVALID_IMAGE' },
+  );
+  assert.equal(uploads, 0);
   async function interrupt(version) {
     const key = randomUUID();
     await assert.rejects(attach(actor, item.id, key, version, file, provider), /Response lost/);
@@ -67,6 +76,10 @@ test('lost upload response recovers once; stale attachment is cleaned without de
   assert.deepEqual(
     replay.images.map((i) => i.publicId),
     [first.publicId],
+  );
+  assert.equal(
+    replay.images[0].secureUrl,
+    `/api/v1/media/listings/${item.id}/images/${Buffer.from(first.publicId).toString('base64url')}`,
   );
   assert.equal(uploads, 1);
 

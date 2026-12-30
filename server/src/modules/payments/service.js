@@ -213,11 +213,7 @@ export async function reconcile(checkout, pid, provider, source) {
       }
     }
     await attempt.save({ session });
-    if (
-      previous !== order.status ||
-      originalSummary !== order.paymentStatus ||
-      oldAttemptState !== attempt.status
-    ) {
+    if (previous !== order.status || originalSummary !== order.paymentStatus) {
       order.version++;
       await order.save({ session });
       await recordOrder(order, null, `${source}_${order.paymentStatus}`, previous, session);

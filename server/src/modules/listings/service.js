@@ -4,8 +4,8 @@ import { Listing, Review, Wish, Receipt, Audit } from './models.js';
 import { User } from '../auth/models.js';
 import { denied } from '../auth/service.js';
 import { Category } from '../../database.js';
-import { enqueue } from '../../outbox.js';
-import { enqueueEmail } from '../../emailOutbox.js';
+import { enqueue } from '../../lib/outbox.js';
+import { enqueueEmail } from '../../lib/emailOutbox.js';
 import { Order } from '../orders/models.js';
 import { recordOrder } from '../orders/service.js';
 
@@ -48,30 +48,38 @@ export async function currentListing(actor, id, session = null) {
     throw missing();
   return item;
 }
-export async function project(actor, item) {
+function formatListing(actor, item, { categoryMap, sellerMap, wishSet, reviewMap }) {
   if (!actor) {
-    const category = await Category.findById(item.categoryId).select('name slug');
+    const category = item.categoryId && categoryMap.get(String(item.categoryId));
     const images = item.images.map((_, index) => ({
       secureUrl: `/api/v1/media/catalog/${item.id}/images/${index}`,
     }));
     return {
-      id: item.id, title: item.title, description: item.description, condition: item.condition,
-      category: category && {id: category.id, name: category.name, slug: category.slug},
-      priceMinor: item.priceMinor, currency: item.currency, status: item.status,
-      images, thumbnailUrl: images[0]?.secureUrl,
+      id: item.id,
+      title: item.title,
+      description: item.description,
+      condition: item.condition,
+      category: category && { id: category.id, name: category.name, slug: category.slug },
+      priceMinor: item.priceMinor,
+      currency: item.currency,
+      status: item.status,
+      images,
+      thumbnailUrl: images[0]?.secureUrl,
     };
   }
   const owner = item.sellerId.equals(actor._id),
     privileged = owner || actor.role === 'admin';
-  const category = item.categoryId && (await Category.findById(item.categoryId));
-  const seller = await User.findById(item.sellerId).select('name');
+  const category = item.categoryId && categoryMap.get(String(item.categoryId));
+  const sellerName = sellerMap.get(String(item.sellerId));
   const images = item.images.map((i) => ({
     publicId: i.publicId,
     width: i.width,
     height: i.height,
-    secureUrl: `/api/v1/media/listings/${item.id}/images/${Buffer.from(i.publicId).toString('base64url')}`,
+    secureUrl:
+      i.secureUrl ??
+      `/api/v1/media/listings/${item.id}/images/${Buffer.from(i.publicId).toString('base64url')}`,
   }));
-  const moderation = privileged && (await Review.findOne({ listingId: item.id }).sort({ _id: -1 }));
+  const moderation = privileged ? reviewMap.get(String(item._id)) : null;
   return {
     id: item.id,
     title: item.title,
@@ -83,26 +91,64 @@ export async function project(actor, item) {
     images,
     thumbnailUrl: images[0]?.secureUrl,
     status: item.status,
-    seller: { id: item.sellerId, name: seller?.name },
+    seller: { id: item.sellerId, name: sellerName },
     contentRevision: item.contentRevision,
     publishedAt: item.publishedAt,
     updatedAt: item.updatedAt,
     viewer: {
       isOwner: owner,
-      isWishlisted: !!(await Wish.exists({ userId: actor.id, listingId: item.id })),
+      isWishlisted: wishSet.has(String(item._id)),
       canReserve: !owner && actor.role === 'student' && item.status === 'ACTIVE',
     },
     ...(privileged && {
       version: item.version,
+      claimOrderId: item.claimOrderId?.toString() ?? null,
+      soldOrderId: item.soldOrderId?.toString() ?? null,
       moderation: moderation
         ? {
             action: moderation.action,
             reason: moderation.reason,
             contentRevision: moderation.contentRevision,
+            createdAt: moderation.createdAt,
           }
         : null,
     }),
   };
+}
+export async function projectMany(actor, items) {
+  if (!items.length) return [];
+  const categoryIds = [...new Set(items.map((i) => i.categoryId && String(i.categoryId)).filter(Boolean))];
+  const categories = categoryIds.length
+    ? await Category.find({ _id: { $in: categoryIds } }).select('name slug')
+    : [];
+  const categoryMap = new Map(categories.map((c) => [c.id, c]));
+  if (!actor)
+    return items.map((item) =>
+      formatListing(null, item, { categoryMap, sellerMap: new Map(), wishSet: new Set(), reviewMap: new Map() }),
+    );
+  const sellerIds = [...new Set(items.map((i) => String(i.sellerId)))];
+  const listingIds = items.map((i) => i._id);
+  const privilegedIds = items
+    .filter((i) => actor.role === 'admin' || i.sellerId.equals(actor._id))
+    .map((i) => i._id);
+  const [sellers, wishes, reviews] = await Promise.all([
+    User.find({ _id: { $in: sellerIds } }).select('name'),
+    Wish.find({ userId: actor.id, listingId: { $in: listingIds } }).select('listingId'),
+    privilegedIds.length
+      ? Review.aggregate([
+          { $match: { listingId: { $in: privilegedIds } } },
+          { $sort: { _id: -1 } },
+          { $group: { _id: '$listingId', doc: { $first: '$$ROOT' } } },
+        ])
+      : [],
+  ]);
+  const sellerMap = new Map(sellers.map((s) => [s.id, s.name]));
+  const wishSet = new Set(wishes.map((w) => String(w.listingId)));
+  const reviewMap = new Map(reviews.map((r) => [String(r._id), r.doc]));
+  return items.map((item) => formatListing(actor, item, { categoryMap, sellerMap, wishSet, reviewMap }));
+}
+export async function project(actor, item) {
+  return (await projectMany(actor, [item]))[0];
 }
 export async function validContent(item, session) {
   if (
@@ -192,6 +238,7 @@ export async function mutateListing(actor, id, action, body, session, requestId)
       item.status = 'ACTIVE';
     } else if (action === 'reject') item.status = 'REJECTED';
     else if (action === 'remove') {
+      if (!['ACTIVE', 'RESERVED', 'SOLD'].includes(item.status)) throw conflict();
       item.status = 'REMOVED';
       if (item.claimOrderId) {
         const order = await Order.findOne({
@@ -244,6 +291,12 @@ export async function mutateListing(actor, id, action, body, session, requestId)
       targetId: id,
       targetType: 'LISTING',
       title: `Listing ${action === 'approve' ? 'approved' : action === 'reject' ? 'rejected' : 'removed'}`,
+      body:
+        action === 'approve'
+          ? 'Your listing passed review and is now published.'
+          : action === 'reject'
+            ? `Changes were requested: ${body.reason}`
+            : 'Your listing was removed by moderation.',
     });
     await enqueueEmail(session, `email:review:${id}:${item.version}`, item.sellerId, 'LISTING_REVIEW', {
       listingId: id,

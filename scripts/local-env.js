@@ -4,7 +4,6 @@ let template = await readFile(new URL('../server/.env.example', import.meta.url)
 for (const key of [
   'JWT_ACCESS_SECRET',
   'JWT_REFRESH_SECRET',
-  'CURSOR_SIGNING_KEY',
   'AUTH_OUTBOX_ENCRYPTION_KEY',
 ])
   template = template.replace(`${key}=`, `${key}=${randomBytes(32).toString('hex')}`);

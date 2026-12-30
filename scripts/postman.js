@@ -1,7 +1,7 @@
 import { readFile, writeFile } from 'node:fs/promises';
 
 // Build the collection from the handoff so routes cannot disappear silently as examples evolve.
-const api = await readFile('API_SPECIFICATION.md','utf8');
+const api = await readFile('docs/architecture/API_SPECIFICATION.md','utf8');
 const routes = [...api.matchAll(/^\| (GET|POST|PATCH|PUT|DELETE) (\/[\w:/-]+) \| ([^|]+) \| ([^|]+) \|/gm)].map(([,method,path,access,description])=>({method,path,access,description}));
 for(const [method,path] of [
   ['GET','/media/listings/:listingId/images/:imagePublicIdEncoded'],['GET','/media/orders/:orderId/image'],['GET','/media/users/:userId/avatar'],

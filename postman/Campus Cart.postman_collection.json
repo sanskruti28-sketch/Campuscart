@@ -330,7 +330,7 @@
                 "value": "Bearer {{accessToken}}"
               }
             ],
-            "description": "status?, cursor?, limit?"
+            "description": "status?, page?, limit?"
           }
         },
         {
@@ -344,7 +344,7 @@
                 "value": "Bearer {{accessToken}}"
               }
             ],
-            "description": "cursor?, limit?"
+            "description": "page?, limit?"
           }
         },
         {
@@ -358,7 +358,7 @@
                 "value": "Bearer {{accessToken}}"
               }
             ],
-            "description": "cursor?, limit?"
+            "description": "page?, limit?"
           }
         },
         {
@@ -412,7 +412,7 @@
                 "value": "Bearer {{accessToken}}"
               }
             ],
-            "description": "side=buying or selling (required), status?, paymentMethod?, cursor?, limit?"
+            "description": "side=buying or selling (required), status?, paymentMethod?, page?, limit?"
           }
         },
         {
@@ -426,7 +426,7 @@
                 "value": "Bearer {{accessToken}}"
               }
             ],
-            "description": "status?, cursor?, limit?"
+            "description": "status?, page?, limit?"
           }
         },
         {
@@ -454,7 +454,7 @@
                 "value": "Bearer {{accessToken}}"
               }
             ],
-            "description": "unreadOnly?, cursor?, limit?"
+            "description": "unreadOnly?, page?, limit?"
           }
         },
         {
@@ -567,7 +567,7 @@
                 "value": "Bearer {{accessToken}}"
               }
             ],
-            "description": "q?, categoryId?, condition?, minPriceMinor?, maxPriceMinor?, sort?, cursor?, limit?"
+            "description": "q?, categoryId?, condition?, minPriceMinor?, maxPriceMinor?, sort?, page?, limit?"
           }
         },
         {
@@ -898,7 +898,7 @@
                 "value": "Bearer {{accessToken}}"
               }
             ],
-            "description": "cursor?, limit?"
+            "description": "page?, limit?"
           }
         },
         {
@@ -1244,7 +1244,7 @@
                 "value": "Bearer {{accessToken}}"
               }
             ],
-            "description": "cursor?, limit?"
+            "description": "page?, limit?"
           }
         },
         {
@@ -1272,7 +1272,7 @@
                 "value": "Bearer {{accessToken}}"
               }
             ],
-            "description": "cursor? (older), after? (forward anchor; mutually exclusive), limit?"
+            "description": "page?, limit?"
           }
         },
         {

@@ -1,5 +1,6 @@
 import { paymentConfig } from './modules/payments/provider.js';
-import { emailConfig } from './email.js';
+import { emailConfig } from './lib/email.js';
+import { storageConfig } from './modules/listings/storage.js';
 export function configure(env) {
   const staging = env.APP_ENV === 'staging';
   if (!['ci', 'local', 'staging'].includes(env.APP_ENV)) throw Error('Campus pilot is not approved');
@@ -25,39 +26,48 @@ export function configure(env) {
   )
     throw Error('Invalid database identity');
   const uri = new URL(env.MONGODB_URI);
+  const atlas =
+    uri.protocol === 'mongodb+srv:' &&
+    uri.hostname.endsWith('.mongodb.net') &&
+    !!uri.username &&
+    !!uri.password &&
+    (uri.pathname === '/' || uri.pathname === '') &&
+    !/[<>\s]/.test(env.MONGODB_URI) &&
+    ![...uri.searchParams.keys()].some((k) => /tls|ssl|proxy/i.test(k));
   if (staging) {
-    if (
-      uri.protocol !== 'mongodb+srv:' ||
-      !uri.hostname.endsWith('.mongodb.net') ||
-      !uri.username ||
-      !uri.password ||
-      [...uri.searchParams.keys()].some((k) => /tls|ssl|proxy/i.test(k))
-    )
-      throw Error('Expected authenticated Atlas TLS configuration');
+    if (!atlas) throw Error('Expected authenticated Atlas TLS configuration');
     for (const key of [
       'SMTP_HOST',
       'SMTP_PORT',
       'SMTP_USER',
       'SMTP_PASSWORD',
       'SMTP_FROM',
-      'CLOUDINARY_CLOUD_NAME',
-      'CLOUDINARY_API_KEY',
-      'CLOUDINARY_API_SECRET',
+      'SUPABASE_URL',
+      'SUPABASE_ANON_KEY',
+      'SUPABASE_SERVICE_ROLE_KEY',
       'RAZORPAY_TEST_KEY_ID',
     ])
       if (!env[key]) throw Error('Staging requires configured providers');
-  } else if (uri.protocol !== 'mongodb:' || uri.hostname !== '127.0.0.1' || uri.username || uri.password)
+  } else if (
+    !atlas &&
+    (uri.protocol !== 'mongodb:' ||
+      uri.hostname !== '127.0.0.1' ||
+      !!uri.username ||
+      !!uri.password)
+  )
     throw Error('Expected loopback database');
   const email = emailConfig(env);
   if (staging && !email) throw Error('Staging requires configured providers');
+  const storage = storageConfig(env);
+  if (staging && !storage) throw Error('Staging requires configured providers');
   const port = Number(env.PORT ?? 4000);
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw Error('Invalid port');
-  const secrets = [
-    'JWT_ACCESS_SECRET',
-    'JWT_REFRESH_SECRET',
-    'AUTH_OUTBOX_ENCRYPTION_KEY',
-    'CURSOR_SIGNING_KEY',
-  ].map((key) => env[key]);
+  const trustProxyHops = Number(env.TRUST_PROXY_HOPS ?? (staging ? 1 : 0));
+  if (!Number.isInteger(trustProxyHops) || trustProxyHops < 0 || trustProxyHops > 5)
+    throw Error('Invalid TRUST_PROXY_HOPS');
+  const secrets = ['JWT_ACCESS_SECRET', 'JWT_REFRESH_SECRET', 'AUTH_OUTBOX_ENCRYPTION_KEY'].map(
+    (key) => env[key],
+  );
   if (
     secrets.some((s) => !/^[a-f0-9]{64}$/i.test(s ?? '')) ||
     new Set(secrets.map((s) => s.toLowerCase())).size !== secrets.length
@@ -75,6 +85,7 @@ export function configure(env) {
   return {
     origin: origin.origin,
     staging,
+    trustProxyHops,
     bindHost: staging ? '0.0.0.0' : '127.0.0.1',
     port,
     name,
@@ -82,9 +93,9 @@ export function configure(env) {
     domains,
     reservationSeconds,
     email,
+    storage,
     payments: paymentConfig(env),
     keys: { access: Buffer.from(secrets[0], 'hex'), refresh: Buffer.from(secrets[1], 'hex') },
     outboxKey: Buffer.from(secrets[2], 'hex'),
-    cursorKey: Buffer.from(secrets[3], 'hex'),
   };
 }

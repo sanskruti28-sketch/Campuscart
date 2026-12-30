@@ -1,10 +1,10 @@
 import { Router } from 'express';
+import { rateLimit } from 'express-rate-limit';
 import { z } from 'zod';
 import { Order, OrderEvent } from './models.js';
-import { partyFilter, orderDTO, expireOne, reserve, transition } from './service.js';
+import { partyFilter, orderDTO, orderDTOs, expireOne, reserve, transition } from './service.js';
 import { command, missing } from '../listings/service.js';
 import { denied } from '../auth/service.js';
-import { anchor, position } from '../../cursors.js';
 export function orderRoutes(identity, config) {
   const router = Router(),
     id = z.string().regex(/^[a-f0-9]{24}$/);
@@ -25,23 +25,24 @@ export function orderRoutes(identity, config) {
   const send = (res, data, status = 200, meta = {}) =>
     res.status(status).json({ success: true, data, meta: { ...res.locals.meta, ...meta } });
   const paging = {
+    page: z.coerce.number().int().min(1).default(1),
     limit: z.coerce.number().int().min(1).max(100).default(20),
-    cursor: z.string().min(1).max(1024).optional(),
   };
-  async function page(model, filter, actor, path, query, project, res) {
-    const { cursor, ...options } = query;
-    const scope = [actor.id, path, options];
-    if (cursor) filter._id = { $lt: position(config.cursorKey, scope, cursor) };
+  async function page(model, filter, query, project, res, actor) {
+    const total = await model.countDocuments(filter);
     const rows = await model
       .find(filter)
       .sort({ _id: -1 })
-      .limit(options.limit + 1);
-    const hasMore = rows.length > options.limit;
-    if (hasMore) rows.pop();
-    send(res, await Promise.all(rows.map(project)), 200, {
-      limit: options.limit,
-      hasMore,
-      nextCursor: hasMore ? anchor(config.cursorKey, scope, rows.at(-1).id) : null,
+      .skip((query.page - 1) * query.limit)
+      .limit(query.limit);
+    const items =
+      rows.length && model === Order ? await orderDTOs(rows, actor) : await Promise.all(rows.map(project));
+    send(res, items, 200, {
+      page: query.page,
+      limit: query.limit,
+      total,
+      totalPages: Math.ceil(total / query.limit),
+      hasMore: query.page * query.limit < total,
     });
   }
   async function load(actor, id) {
@@ -53,7 +54,17 @@ export function orderRoutes(identity, config) {
     }
     return order;
   }
-  router.post('/orders', async (req, res) => {
+  router.post(
+    '/orders',
+    rateLimit({
+      windowMs: 60000,
+      limit: 10,
+      keyGenerator: (req) => `${req.actor.id}:orders`,
+      standardHeaders: 'draft-8',
+      legacyHeaders: false,
+      handler: (req, res, next) => next(denied(429, 'RATE_LIMITED', 'Too many order requests.')),
+    }),
+    async (req, res) => {
     const body = parse(
       {
         listingId: id,
@@ -88,7 +99,7 @@ export function orderRoutes(identity, config) {
     const filter = { [query.side === 'buying' ? 'buyerId' : 'sellerId']: req.actor.id };
     if (query.status) filter.status = query.status;
     if (query.paymentMethod) filter.paymentMethod = query.paymentMethod;
-    await page(Order, filter, req.actor, req.path, query, (row) => orderDTO(row, req.actor), res);
+    await page(Order, filter, query, (row) => orderDTO(row, req.actor), res, req.actor);
   });
   router.get('/orders/:id', async (req, res) =>
     send(res, await orderDTO(await load(req.actor, req.params.id), req.actor)),
@@ -98,8 +109,6 @@ export function orderRoutes(identity, config) {
     await page(
       OrderEvent,
       { orderId: req.params.id },
-      req.actor,
-      req.path,
       parse(paging, req.query),
       (e) => ({
         id: e.id,

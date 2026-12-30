@@ -9,9 +9,9 @@ import { identityService } from '../../server/src/modules/auth/service.js';
 import { User } from '../../server/src/modules/auth/models.js';
 import { Listing } from '../../server/src/modules/listings/models.js';
 import { reserve, transition } from '../../server/src/modules/orders/service.js';
-import { dispatchOne } from '../../server/src/outbox.js';
-import { createEmailService } from '../../server/src/email.js';
-import { createEmailHandlers, enqueueEmail } from '../../server/src/emailOutbox.js';
+import { dispatchOne } from '../../server/src/lib/outbox.js';
+import { createEmailService } from '../../server/src/lib/email.js';
+import { createEmailHandlers, enqueueEmail } from '../../server/src/lib/emailOutbox.js';
 
 test('outbox email delivery uses dynamic recipients, retries transient SMTP errors and dead-letters exhausted attempts', async (t) => {
   const db = await MongoMemoryReplSet.create({ binary: { version: '8.0.16' }, replSet: { count: 1 } });
@@ -23,7 +23,7 @@ test('outbox email delivery uses dynamic recipients, retries transient SMTP erro
   await migrate();
   const config = {
     origin: 'http://127.0.0.1:5173',
-    domains: ['campus-cart.test'],
+    domains: ['tcetmumbai.in'],
     outboxKey: randomBytes(32),
     keys: { access: randomBytes(32), refresh: randomBytes(32) },
     reservationSeconds: 900,
@@ -38,13 +38,13 @@ test('outbox email delivery uses dynamic recipients, retries transient SMTP erro
         throw Error('SMTP temporary failure');
       }
       sent.push(message);
-      return { messageId: `<${randomUUID()}@campus-cart.test>` };
+      return { messageId: `<${randomUUID()}@tcetmumbai.in>` };
     },
   };
-  const email = createEmailService({ from: 'cyph3r.spam@gmail.com' }, { transport });
+  const email = createEmailService({ from: 'no-reply@example.com' }, { transport });
   const handlers = createEmailHandlers({ email, identity, origin: config.origin });
   const password = `A1!${randomBytes(16).toString('hex')}`;
-  const sellerEmail = 'seller@campus-cart.test';
+  const sellerEmail = 'seller@tcetmumbai.in';
   await identity.register({
     name: 'Seller Student',
     email: sellerEmail,
@@ -54,7 +54,7 @@ test('outbox email delivery uses dynamic recipients, retries transient SMTP erro
   });
   assert.equal(await dispatchOne(handlers), true);
   assert.equal(sent.length, 1);
-  assert.equal(sent[0].from, 'cyph3r.spam@gmail.com');
+  assert.equal(sent[0].from, 'no-reply@example.com');
   assert.equal(sent[0].to, sellerEmail);
   assert.equal(sent[0].subject, 'Verify your Campus Cart email');
   const verifyToken = sent[0].text.match(/#token=([A-Za-z0-9_-]{43})/)[1];
@@ -64,7 +64,7 @@ test('outbox email delivery uses dynamic recipients, retries transient SMTP erro
 
   const buyer = await User.create({
     name: 'Buyer Student',
-    email: 'buyer@campus-cart.test',
+    email: 'buyer@tcetmumbai.in',
     passwordHash: await bcrypt.hash(password, 4),
     role: 'student',
     status: 'ACTIVE',
@@ -96,7 +96,7 @@ test('outbox email delivery uses dynamic recipients, retries transient SMTP erro
       config,
     ),
   );
-  const renamedBuyerEmail = 'buyer-renamed@campus-cart.test';
+  const renamedBuyerEmail = 'buyer-renamed@tcetmumbai.in';
   await User.updateOne({ _id: buyer._id }, { $set: { email: renamedBuyerEmail } });
   assert.equal(await dispatchOne(handlers), true);
   assert.equal(await dispatchOne(handlers), true);

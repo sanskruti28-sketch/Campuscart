@@ -18,7 +18,7 @@ test('register, verify, rotate, logout, reset and deny revoked access with real 
   await migrate();
   const config = {
     origin: 'http://127.0.0.1:5173',
-    domains: ['campus-cart.test'],
+    domains: ['tcetmumbai.in'],
     outboxKey: randomBytes(32),
     keys: { access: randomBytes(32), refresh: randomBytes(32) },
   };
@@ -26,7 +26,7 @@ test('register, verify, rotate, logout, reset and deny revoked access with real 
   const app = createApp({ ready: async () => true, config, identity });
   const post = (path) =>
     request(app).post(`/api/v1/auth/${path}`).set('Origin', config.origin).set('X-CSRF-Protection', '1');
-  const email = 'student@campus-cart.test',
+  const email = 'student@tcetmumbai.in',
     password = `A1!${randomBytes(24).toString('hex')}`;
   const registration = {
     name: 'Test Student',
@@ -38,6 +38,11 @@ test('register, verify, rotate, logout, reset and deny revoked access with real 
   await post('register')
     .send({ ...registration, role: 'admin' })
     .expect(422);
+  const outside = await post('register')
+    .send({ ...registration, email: 'student@outside.edu' })
+    .expect(422);
+  assert.equal(outside.body.error.code, 'INVALID_COLLEGE_EMAIL');
+  assert.match(outside.body.error.message, /@tcetmumbai\.in/);
   await post('register')
     .send({ ...registration, email: 'user@outside.test' })
     .expect(422);

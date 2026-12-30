@@ -1,79 +1,182 @@
 # Campus Cart
 
-A TCET second-hand marketplace built with React, Vite, Tailwind, Express, Socket.IO and MongoDB. This repository is a **local closed-test implementation**. Guests can use `/browse` without registering to search approved, available products and view their photos. Buying, selling, messaging, wishlists and contact details require a verified student account. This read-only catalog is the approved exception to the original M4 catalog restriction. There is no campus deployment.
+A college-exclusive second-hand marketplace for **Thakur College of Engineering and Technology (TCET)**, built as a full-stack modular monolith with React, Vite, Tailwind CSS, Express, Socket.IO, and MongoDB.
 
-## Start locally (Windows PowerShell)
+> **Status:** Closed-test implementation. **Razorpay TEST MODE ONLY** — no live payments, automatic refunds, or seller payouts are enabled, and no campus-wide production rollout has been approved.
 
-Use Node **24.18.0** and npm **11.16.0**. From the repository root:
+---
+
+## Key Features
+
+- **Guest Catalog (`/browse`):** Unauthenticated visitors can search and browse approved, available listings and view public listing photos.
+- **One Verified Student Account:** One `student` role covers both buying and selling (no separate buyer/seller accounts), gated by the configured college email allowlist (`COLLEGE_EMAIL_DOMAINS=tcetmumbai.in`).
+- **Listing Lifecycle & Moderation:** Drafts, image uploads (JPEG/PNG/WebP up to 5 MB converted to WebP), reordering, moderation queue (`PENDING_REVIEW` → `ACTIVE` / `REJECTED` / `REMOVED`), wishlists, and opt-in contact sharing.
+- **Atomic Orders & Dual Payments:**
+  - Concurrent-safe reservation claims with TTL expiry (`RESERVATION_TTL_SECONDS`, default `900s`).
+  - **Offline handoff:** direct buyer–seller payment acknowledgement (explicitly labelled unverified by the platform).
+  - **Online checkout:** **Razorpay TEST MODE** with server-side signature verification, raw-body webhook HMAC verification, and idempotent event reconciliation.
+- **Real-Time Messaging & Notifications:** Participant-only Socket.IO chat with reconnect catch-up, cursor pagination, instant session revocation, and persistent in-app notifications.
+- **Admin Console (`/admin/*`):** Analytics dashboard, listing moderation, category management, student suspension/restoration, report queue with private evidence review, order review resolution, webhook inbox, and audit logs.
+- **Durable Outbox Workers:** Independent non-overlapping in-process workers for reservation expiry, in-app notifications, SMTP transactional emails, media cleanup/recovery, and payment reconciliation.
+
+---
+
+## Tech Stack
+
+| Layer | Technology |
+| --- | --- |
+| **Frontend** | React 19, Vite 8, React Router 7, Tailwind CSS 4, Socket.IO Client |
+| **Backend** | Node.js `24.18.x`, Express 5, Socket.IO 4, Mongoose 9, Zod 4, Helmet, `express-rate-limit` |
+| **Database** | MongoDB Replica Set / MongoDB Atlas (`strict: 'throw'` schemas, transactions, partial/TTL/compound indexes) |
+| **Auth & Security** | JWT access tokens, rotating `HttpOnly` refresh cookies (`__Secure-campuscart_rt` in staging), bcrypt, CSRF origin checks, encrypted outbox |
+| **Storage** | Supabase Storage — private `product-images` bucket proxied through `/api/v1/media/...` |
+| **Email & Payments** | Nodemailer (SMTP outbox) · Razorpay **TEST MODE** only |
+| **Testing & Tooling** | Node Test Runner, Supertest, `mongodb-memory-server-core`, Playwright (Chromium), ESLint, Postman |
+
+---
+
+## Roles & Access Control
+
+Campus Cart enforces **exactly two account roles** server-side (`student` and `admin`):
+
+| Level | Access |
+| --- | --- |
+| **Guest** *(unauthenticated)* | Read-only catalog (`/browse`, `/browse/:id`), auth flows (`/login`, `/register`, `/verify-email`, `/forgot-password`, `/reset-password`), health endpoints |
+| **`student`** | Marketplace, wishlist, own listings/images, buying/selling orders, Razorpay test checkout (buyer-only), participant-only chat, own reports & dashboard |
+| **`admin`** *(CLI-provisioned only)* | Moderation, categories, users (suspend/restore), reports & evidence media, order review/reconciliation, webhook events, analytics, audit logs — cannot buy, sell, or chat |
+
+---
+
+## Quick Start (Local)
+
+Requires **Node.js `24.18.x`** and **npm `11.16.0`**. See [startup.md](startup.md) for the minimal reference.
 
 ```powershell
-npm.cmd ci
-node scripts/local-env.js
-npm.cmd run db:local:up
+# 1. Install dependencies
+npm ci
+
+# 2. Create server/.env from template (or generate local keys with `node scripts/local-env.js`)
+#    Keep server/.env private and never commit it.
+
+# 3. Start local MongoDB replica set (skip if using MongoDB Atlas in server/.env)
+npm run db:local:up
+
+# 4. Run database migrations & index verification
+npm run db:migrate
+
+# 5. Start API (http://127.0.0.1:4000) + Vite frontend (http://127.0.0.1:5173)
+npm run dev
 ```
 
-Leave the database terminal open. The first launch downloads MongoDB 8.0.16. This is a real, single-member WiredTiger replica set on loopback port 27018; development data lives in `.local/mongo/`. Do not use real student identities on this local database. In another terminal:
+- **Frontend:** `http://127.0.0.1:5173`
+- **Backend API & Socket.IO:** `http://127.0.0.1:4000`
+- **Readiness check:** `http://127.0.0.1:4000/api/v1/health/ready`
+
+### Provisioning an Admin Account
+
+Admin accounts cannot be created via public registration. Pass credentials transiently from a trusted shell (never store them in `.env`):
 
 ```powershell
-npm.cmd run db:migrate
-npm.cmd run dev
+$env:ADMIN_NAME="Admin"
+$env:ADMIN_EMAIL="admin@tcetmumbai.in"
+$env:ADMIN_INITIAL_PASSWORD="<strong-password>"
+npm run admin:provision
 ```
 
-Visit **http://127.0.0.1:5173**. Use that exact origin for login and refresh. Express listens on loopback port 4000. Vite proxies `/api/v1` and `/socket.io`. Readiness: `/api/v1/health/ready`. After schema changes rerun migrations before restarting the API. The bootstrap creates missing indexes and upserts categories without dropping data. The local environment generator refuses to replace an existing `server/.env`.
+---
 
-## Configuration
+## Environment Configuration
 
-`server/.env.example` lists settings. `scripts/local-env.js` generates three independent identity/encryption keys and a fourth cursor-signing key in ignored `server/.env`. Keep this file private; do not send it to support or export it in Postman.
+All settings are documented in [server/.env.example](server/.env.example) and strictly validated at startup in `server/src/config.js`:
 
-| Settings | Purpose |
-|---|---|
-| `APP_ENV`, `APP_ORIGIN`, `PORT`, `MONGODB_URI`, `MONGODB_DB_NAME` | Local/CI environment identity, exact browser origin and isolated transaction-capable database |
-| `COLLEGE_EMAIL_DOMAINS` | Exact allowed domains. `campus-cart.test` is synthetic, **not** an approved TCET domain |
-| `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, `CURSOR_SIGNING_KEY`, `AUTH_OUTBOX_ENCRYPTION_KEY` | Independent 32-byte hex values generated locally |
-| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM` | Gmail SMTP (`smtp.gmail.com`, port 465) with sender `cyph3r.spam@gmail.com`. Keep the Google App Password only in ignored `server/.env`; `.env.example` leaves `SMTP_PASSWORD` blank, which disables delivery locally and keeps challenge and transactional mail queued. Registration never bypasses verification |
-| `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` | Backend-only credentials for authenticated image uploads. Without them, drafts can be saved but uploads are unavailable |
-| `PAYMENT_MODE` | Must be `TEST` |
-| `RAZORPAY_TEST_KEY_ID`, `RAZORPAY_TEST_KEY_SECRET`, `RAZORPAY_TEST_WEBHOOK_SECRET`, `RAZORPAY_TEST_ACCOUNT_ID`, `ONLINE_TEST_MAX_AMOUNT_MINOR` | Supply a complete approved test configuration or leave all blank. Checkout is unavailable without it; offline orders do not use the provider |
-| `RESERVATION_TTL_SECONDS` | Server-side reservation duration (default 900 seconds) |
+| Group | Variables |
+| --- | --- |
+| **Runtime** | `APP_ENV` (`local` \| `staging` \| `ci`), `APP_ORIGIN`, `PORT`, `COLLEGE_EMAIL_DOMAINS`, `RESERVATION_TTL_SECONDS`, `ADMIN_ACCESS_POLICY` (`closed_test` in staging), `TRUST_PROXY_HOPS` (`1` behind a single proxy / Funnel) |
+| **Database** | `MONGODB_URI`, `MONGODB_DB_NAME` (`campuscart_dev`, `campuscart_staging`, or `campuscart_ci_*`) |
+| **Security Keys** | `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, `AUTH_OUTBOX_ENCRYPTION_KEY` (3 distinct 64-char hex strings) |
+| **Razorpay (TEST)** | `PAYMENT_MODE=TEST`, `RAZORPAY_TEST_KEY_ID` (`rzp_test_*`), `RAZORPAY_TEST_KEY_SECRET`, `RAZORPAY_TEST_WEBHOOK_SECRET`, `RAZORPAY_TEST_ACCOUNT_ID`, `ONLINE_TEST_MAX_AMOUNT_MINOR` |
+| **SMTP** | `SMTP_HOST`, `SMTP_PORT` (`465` or `587`), `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM` |
+| **Supabase Storage** | `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` (private bucket: `product-images`) |
 
-The backend centralizes Nodemailer delivery in `server/src/email.js`. Verification, password reset, password-changed security notices, order/reservation updates, listing moderation, report decisions and account-status notices are rendered as plain-text templates and dispatched through the durable outbox to recipients looked up from stored user records. Chat messages remain in-app notifications only. With `SMTP_PASSWORD` blank, delivery is disabled and queued events are retained; temporary SMTP failures retry with exponential backoff and exhausted events are dead-lettered.
+- Leave `VITE_SOCKET_URL` unset for local proxy or single-origin serving (only needed for split-origin hosting).
+- Never expose backend secrets in `VITE_*` variables, Postman environments, logs, or commits.
 
-The controlled adapters and mailbox used in automated tests are injected by the tests. They are not runtime alternatives for successful Cloudinary, SMTP or Razorpay operations.
+---
 
-### Closed-test administrator
+## Deployment
 
-Use an operator-controlled terminal with `ADMIN_NAME`, `ADMIN_EMAIL` and `ADMIN_INITIAL_PASSWORD` injected into the process environment from a private source. Run `npm.cmd run admin:provision`. The command inserts a new identity and an audit event in one transaction; it cannot promote or overwrite an existing account. Remove the transient environment settings afterwards. No default administrator or password is supplied.
+### Primary: Single-Origin Ubuntu + GHCR + Docker Compose + Tailscale Funnel
 
-## Verification
+See [note.md](note.md) and [docs/operations/DEPLOYMENT_AND_ENVIRONMENT.md](docs/operations/DEPLOYMENT_AND_ENVIRONMENT.md) §6.2.
+
+1. Push to `main` — [`.github/workflows/docker-publish.yml`](.github/workflows/docker-publish.yml) builds the multi-stage [`Dockerfile`](Dockerfile) and publishes `ghcr.io/<owner>/<repo>:main` and `:sha-<short>`.
+2. On Ubuntu, keep private `.env` (`chmod 600`) next to [`docker-compose.yml`](docker-compose.yml) (bound strictly to `127.0.0.1:4000:4000`), run **one** container:
+   ```bash
+   docker compose pull && docker compose up -d
+   ```
+3. Expose over HTTPS via Tailscale Funnel:
+   ```bash
+   tailscale funnel --bg http://127.0.0.1:4000
+   ```
+4. Register the Razorpay **TEST** webhook URL: `https://<node>.<tailnet>.ts.net/api/v1/webhooks/razorpay`.
+
+### Legacy Alternative: Vercel + Render
+
+`vercel.json` and `render.yaml` are retained for split-origin staging if needed; see [docs/operations/DEPLOYMENT_AND_ENVIRONMENT.md](docs/operations/DEPLOYMENT_AND_ENVIRONMENT.md) §6.1.
+
+---
+
+## Verification & Testing
 
 ```powershell
-npm.cmd run test:unit
-npm.cmd run test:integration
-npx.cmd playwright install chromium
-npm.cmd run test:e2e
-npm.cmd run build
-node scripts/acceptance.js
-npm.cmd audit --audit-level=high
+npm run lint                # ESLint across client, server, scripts & tests
+npm run test:unit           # Config, email, password, payment & storage unit tests
+npm run test:integration    # Real replica-set API, auth, commerce, payment, chat & hardening suites
+npm run build               # Production Vite bundle (client/dist)
+npm run test:e2e            # Chromium desktop + mobile journeys (run `npx playwright install chromium` once)
+node scripts/acceptance.js  # Validates 111-criterion specification manifest inventory
+npm audit --audit-level=high
 ```
 
-Integration and browser suites start independent disposable MongoDB replica sets. The browser suite serves the built SPA and real Express API on the same loopback origin. Fixture identities, inboxes, media and signed provider events are synthetic. The acceptance manifest enumerates obligations; its inventory check is not an acceptance pass.
+Integration and E2E suites spin up isolated disposable MongoDB replica sets and synthetic provider adapters.
 
-## Repository
+---
+
+## Project Structure
 
 ```text
-client/src/                 React pages, account/session client, private media and checkout
-server/src/modules/         auth, listings, orders, payments, messaging, admin
-server/src/                 application startup, config, migration, outbox and database
-scripts/                    local database/configuration and specification inventory
-tests/unit/                 startup configuration checks
-tests/integration/          real database, API, socket, transaction and fixture-provider checks
-tests/e2e/                  Chromium journeys against the built SPA
-tests/acceptance-manifest.json
-postman/                    collection and local environment, no credentials
-.github/workflows/          CI configuration
-*.md                        the fifteen original handoff documents plus this README
+client/src/
+  components/         UI primitives, accessible dialogs (Dialog.jsx), ReportForm
+  lib/                API client, auth state, formatting, LRU media cache, hooks
+  pages/              Lazy-loaded Account, Marketplace, Community & Administration pages
+  main.jsx, style.css Route definitions, per-view titles & design system styles
+server/src/
+  lib/                Structured logger, email templates/outbox, session event bus, pagination
+  modules/            auth, listings, orders, payments, messaging, admin
+  app.js, config.js, database.js, migrate.js, server.js
+scripts/              local-db, local-env, acceptance inventory, postman, smoke
+tests/                unit/, integration/, e2e/, helpers/, acceptance-manifest.json
+postman/              API collection & local environment (no credentials)
+docs/                 Product, architecture & operations specifications
+.github/workflows/    CI checks and GHCR image publishing
+Dockerfile            Single-origin production build (non-root node, port 4000)
+docker-compose.yml    Loopback-bound Ubuntu deployment behind Tailscale Funnel
 ```
 
-## Release status
+---
 
-Local workflows and provider qualification are separate. **Do not deploy this configuration externally.** Atlas network and recovery controls, approved TCET eligibility, campus policies, MFA-protected admin access, HTTPS/WSS staging, Razorpay test account/webhook delivery, authenticated Cloudinary and actual email delivery need independent confirmation. No live checkout, real payment, automatic refund, split settlement or seller payout is implemented. The original roadmap and `tests/acceptance-manifest.json` remain the release checklist.
+## Documentation
+
+Start with [`docs/README.md`](docs/README.md) for the full specification index:
+- **Product:** `docs/product/` (`PROJECT_OVERVIEW.md`, `PRODUCT_REQUIREMENTS.md`, `UI_UX_SPECIFICATION.md`, `USER_WORKFLOWS.md`)
+- **Architecture:** `docs/architecture/` (`SYSTEM_ARCHITECTURE.md`, `DATABASE_DESIGN.md`, `API_SPECIFICATION.md`, `AUTHENTICATION_AND_SECURITY.md`, `PAYMENT_INTEGRATION.md`, `ADMIN_AND_MODERATION.md`, `REALTIME_AND_EXTERNAL_INTEGRATIONS.md`)
+- **Operations:** `docs/operations/` (`DEPLOYMENT_AND_ENVIRONMENT.md`, `TESTING_AND_QUALITY_ASSURANCE.md`, `IMPLEMENTATION_ROADMAP.md`)
+- **Quick References:** [`startup.md`](startup.md) (local dev) · [`note.md`](note.md) (Ubuntu staging)
+
+---
+
+## Release & Security Notes
+
+- **Do not expose this build for live campus-wide use.** Formal TCET policy approval, admin MFA / identity-aware proxy gating (`DEP-11`), live staging provider qualification (`DEP-06`), backup/restore drill (`DEP-10`), post-deploy smoke checks (`DEP-12`), and an online `npm audit --audit-level=high` pass are still required.
+- No live checkout, real funds, automatic refunds, split settlements, or seller payouts are implemented.
+- [`tests/acceptance-manifest.json`](tests/acceptance-manifest.json) tracks all 111 specification criteria.

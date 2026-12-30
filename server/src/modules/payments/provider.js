@@ -44,7 +44,17 @@ export function razorpayAdapter(config) {
   }
   return {
     create: (receipt, amount) => call('orders', { amount, currency: 'INR', receipt, partial_payment: false }),
-    find: async (receipt) => (await call(`orders?receipt=${encodeURIComponent(receipt)}&count=100`)).items,
+    find: async (receipt) => {
+      const items = [];
+      for (let skip = 0; skip < 1000; skip += 100) {
+        const page = (await call(`orders?receipt=${encodeURIComponent(receipt)}&count=100&skip=${skip}`))
+          .items;
+        if (!Array.isArray(page) || !page.length) break;
+        items.push(...page);
+        if (page.length < 100) break;
+      }
+      return items;
+    },
     order: (id) => call(`orders/${encodeURIComponent(id)}`),
     payments: async (id) => (await call(`orders/${encodeURIComponent(id)}/payments`)).items,
     payment: (id) => call(`payments/${encodeURIComponent(id)}`),

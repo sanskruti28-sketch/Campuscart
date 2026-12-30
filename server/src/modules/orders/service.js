@@ -3,13 +3,20 @@ import { Order, OrderEvent } from './models.js';
 import { Listing } from '../listings/models.js';
 import { User } from '../auth/models.js';
 import { Category } from '../../database.js';
-import { enqueue } from '../../outbox.js';
-import { enqueueEmail } from '../../emailOutbox.js';
+import { enqueue } from '../../lib/outbox.js';
+import { enqueueEmail } from '../../lib/emailOutbox.js';
 import { denied } from '../auth/service.js';
 import { missing, conflict } from '../listings/service.js';
 import { Report } from '../admin/models.js';
 
-export async function recordOrder(order, actor, type, previous, session) {
+export async function recordOrder(
+  order,
+  actor,
+  type,
+  previous,
+  session,
+  { sendEmail = true, sendNotice = true } = {},
+) {
   const eventKey = `${type}:${order.version}`;
   await OrderEvent.create(
     [
@@ -26,28 +33,32 @@ export async function recordOrder(order, actor, type, previous, session) {
     ],
     { session },
   );
+  if (!sendNotice && !sendEmail) return;
   for (const userId of [order.buyerId, order.sellerId]) {
     const eventBase = `${order.id}:${eventKey}:${userId}`;
-    await enqueue(session, eventBase, 'NOTICE', {
-      userId,
-      targetType: 'ORDER',
-      targetId: order.id,
-      type: 'ORDER_UPDATED',
-      title: `Order ${order.status.toLowerCase().replaceAll('_', ' ')}`,
-    });
-    await enqueueEmail(session, `email:${eventBase}`, userId, 'ORDER_UPDATE', {
-      orderId: order.id,
-      side: userId.equals(order.buyerId) ? 'buyer' : 'seller',
-      title: order.itemSnapshot.title,
-      status: order.status,
-      previousStatus: previous,
-      eventType: type,
-      amountMinor: order.amountMinor,
-      currency: order.currency,
-      paymentMethod: order.paymentMethod,
-      paymentStatus: order.paymentStatus,
-      reservationExpiresAt: order.reservation?.expiresAt?.toISOString?.() ?? null,
-    });
+    if (sendNotice)
+      await enqueue(session, eventBase, 'NOTICE', {
+        userId,
+        targetType: 'ORDER',
+        targetId: order.id,
+        type: 'ORDER_UPDATED',
+        title: `Order ${order.status.toLowerCase().replaceAll('_', ' ')}`,
+        body: `"${order.itemSnapshot.title}" is now ${order.status.toLowerCase().replaceAll('_', ' ')}. Open the order for payment and handoff next steps.`,
+      });
+    if (sendEmail)
+      await enqueueEmail(session, `email:${eventBase}`, userId, 'ORDER_UPDATE', {
+        orderId: order.id,
+        side: userId.equals(order.buyerId) ? 'buyer' : 'seller',
+        title: order.itemSnapshot.title,
+        status: order.status,
+        previousStatus: previous,
+        eventType: type,
+        amountMinor: order.amountMinor,
+        currency: order.currency,
+        paymentMethod: order.paymentMethod,
+        paymentStatus: order.paymentStatus,
+        reservationExpiresAt: order.reservation?.expiresAt?.toISOString?.() ?? null,
+      });
   }
 }
 export async function reserve(actor, input, session, config) {
@@ -74,7 +85,7 @@ export async function reserve(actor, input, session, config) {
   );
   const category = await Category.findOneAndUpdate(
     { _id: item.categoryId, enabled: true },
-    { $inc: { __v: 1 } },
+    { $inc: { eligibilityVersion: 1 } },
     { session },
   );
   if (!seller || !category) throw conflict();
@@ -94,6 +105,7 @@ export async function reserve(actor, input, session, config) {
       contentRevision: item.contentRevision,
     },
     amountMinor: item.priceMinor,
+    currency: 'INR',
     paymentMethod: input.paymentMethod,
     status: 'RESERVED',
     paymentStatus: input.paymentMethod === 'OFFLINE' ? 'OFFLINE_PENDING' : 'TEST_PENDING',
@@ -136,9 +148,8 @@ export function available(order, actor) {
   if (['CONFIRMED', 'RESERVED'].includes(order.status)) actions.push('request-review');
   return actions;
 }
-export async function orderDTO(order, actor) {
-  const people = await User.find({ _id: { $in: [order.buyerId, order.sellerId] } }).select('name');
-  const summary = (id) => ({ id, name: people.find((p) => p._id.equals(id))?.name });
+function formatOrderDTO(order, actor, peopleMap) {
+  const summary = (id) => ({ id, name: peopleMap.get(String(id)) });
   const { title, condition, categoryName, categoryId, priceMinor, currency, contentRevision } =
     order.itemSnapshot;
   return {
@@ -160,6 +171,17 @@ export async function orderDTO(order, actor) {
     updatedAt: order.updatedAt,
     permittedActions: available(order, actor),
   };
+}
+export async function orderDTO(order, actor) {
+  const people = await User.find({ _id: { $in: [order.buyerId, order.sellerId] } }).select('name');
+  return formatOrderDTO(order, actor, new Map(people.map((p) => [p.id, p.name])));
+}
+export async function orderDTOs(orders, actor) {
+  if (!orders.length) return [];
+  const ids = [...new Set(orders.flatMap((o) => [String(o.buyerId), String(o.sellerId)]))];
+  const people = await User.find({ _id: { $in: ids } }).select('name');
+  const peopleMap = new Map(people.map((p) => [p.id, p.name]));
+  return orders.map((order) => formatOrderDTO(order, actor, peopleMap));
 }
 export async function release(order, item, expired, session, { reconciled = false } = {}) {
   if (!order.holdsClaim || !item.claimOrderId?.equals(order._id)) throw conflict();

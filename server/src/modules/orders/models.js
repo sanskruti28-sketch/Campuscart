@@ -17,7 +17,7 @@ const order = new Schema(
       currency: String,
     },
     amountMinor: { type: Number, immutable: true },
-    currency: { type: String, default: 'INR', immutable: true },
+    currency: { type: String, enum: ['INR'], immutable: true },
     paymentMethod: { type: String, enum: ['OFFLINE', 'ONLINE_TEST'], immutable: true },
     status: {
       type: String,
@@ -44,7 +44,7 @@ const order = new Schema(
     reviewReason: String,
     version: { type: Number, default: 0 },
   },
-  { timestamps: true },
+  { timestamps: true, strict: 'throw' },
 );
 order.index(
   { listingId: 1 },
@@ -54,19 +54,26 @@ order.index(
   { listingId: 1 },
   { unique: true, name: 'one_completed_sale_per_listing', partialFilterExpression: { status: 'COMPLETED' } },
 );
-order.index({ status: 1, 'reservation.expiresAt': 1 });
-order.index({ buyerId: 1, createdAt: -1 });
-order.index({ sellerId: 1, createdAt: -1 });
+order.index({ status: 1, holdsClaim: 1, 'reservation.expiresAt': 1 });
+order.index({ status: 1, updatedAt: -1 });
+order.index({ buyerId: 1, status: 1, _id: -1 });
+order.index({ sellerId: 1, status: 1, _id: -1 });
+order.index({ listingId: 1, createdAt: -1 });
+order.index({ paymentMethod: 1, paymentStatus: 1, updatedAt: -1 });
 export const Order = mongoose.model('Order', order);
-const event = new Schema({
-  orderId: id,
-  actorId: id,
-  actorType: String,
-  eventType: String,
-  eventKey: String,
-  fromStatus: String,
-  toStatus: String,
-  createdAt: Date,
-});
+const event = new Schema(
+  {
+    orderId: id,
+    actorId: id,
+    actorType: String,
+    eventType: String,
+    eventKey: String,
+    fromStatus: String,
+    toStatus: String,
+    createdAt: Date,
+  },
+  { strict: 'throw' },
+);
 event.index({ orderId: 1, eventKey: 1 }, { unique: true });
+event.index({ orderId: 1, _id: -1 });
 export const OrderEvent = mongoose.model('OrderEvent', event);

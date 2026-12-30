@@ -3,7 +3,10 @@ import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
 import mongoose from 'mongoose';
 import { User, Challenge, Session, self } from './models.js';
-import { enqueue } from '../../outbox.js';
+import { enqueue } from '../../lib/outbox.js';
+import { logEvent } from '../../lib/logger.js';
+import { emitUserRevoked, emitSessionRevoked } from '../../lib/sessionEvents.js';
+import { Audit } from '../listings/models.js';
 
 export function denied(status, code, message) {
   return Object.assign(new Error(message), { status, code, publicError: true });
@@ -187,6 +190,7 @@ export function identityService(config) {
         await enqueue(session, randomUUID(), 'PASSWORD_CHANGED', { userId: user.id });
       }
     });
+    if (purpose === 'reset') emitUserRevoked(user.id);
   }
   function token(user, sid, use, exp) {
     return jwt.sign({ sid, ver: user.authVersion, tokenUse: use, exp }, config.keys[use], {
@@ -235,8 +239,10 @@ export function identityService(config) {
   }
   async function login({ email, password }) {
     const user = await User.findOne({ email }).select('+passwordHash');
-    if (!(await bcrypt.compare(password, user?.passwordHash ?? dummyHash)) || !user)
+    if (!(await bcrypt.compare(password, user?.passwordHash ?? dummyHash)) || !user) {
+      logEvent('warn', 'auth.login_failed', { reason: 'invalid_credentials' });
       throw denied(401, 'INVALID_CREDENTIALS', 'Invalid email or password.');
+    }
     if (!eligible(user))
       throw denied(
         403,
@@ -291,10 +297,8 @@ export function identityService(config) {
     };
     const won = await transact(async (dbSession) => {
       if (
-        !(await User.findOneAndUpdate(
-          { _id: user._id, status: 'ACTIVE', authVersion: user.authVersion },
-          { $inc: { eligibilityVersion: 1 } },
-          { session: dbSession },
+        !(await User.exists({ _id: user._id, status: 'ACTIVE', authVersion: user.authVersion }).session(
+          dbSession,
         ))
       )
         throw unauthorized();
@@ -314,6 +318,15 @@ export function identityService(config) {
     if (latest.previousRefreshTokenDigest === digest && Date.now() - latest.refreshRotatedAt.getTime() < 5000)
       throw denied(409, 'REFRESH_CONFLICT', 'Refresh in progress. Retry shortly.');
     await Session.updateOne({ _id: session.id }, { revokedAt: new Date() });
+    await Audit.create({
+      actorId: user._id,
+      action: 'REFRESH_REPLAY_REVOKED',
+      targetType: 'SESSION',
+      targetId: session._id,
+      reason: 'Stale rotated refresh token presented outside race window.',
+    });
+    emitSessionRevoked(session.sessionId);
+    logEvent('warn', 'auth.refresh_replay_revoked', { userId: user.id, sessionId: session.sessionId });
     throw unauthorized();
   }
   async function logout(raw) {
@@ -327,6 +340,7 @@ export function identityService(config) {
       { userId: claims.sub, sessionId: claims.sid, revokedAt: null },
       { revokedAt: new Date() },
     );
+    emitSessionRevoked(claims.sid);
   }
   async function changePassword(user, input) {
     const stored = await User.findById(user.id).select('+passwordHash');
@@ -352,17 +366,33 @@ export function identityService(config) {
       await Challenge.deleteMany({ userId: user.id }, { session });
       await enqueue(session, randomUUID(), 'PASSWORD_CHANGED', { userId: user.id });
     });
+    emitUserRevoked(user.id);
   }
   async function editProfile(user, input) {
     const changes = {};
+    const unsets = {};
     if (input.name) changes.name = input.name;
     for (const field of ['profile', 'contact'])
-      for (const [key, value] of Object.entries(input[field] ?? {})) changes[`${field}.${key}`] = value;
-    if (input.contact?.whatsappEnabled && !(input.contact.whatsappNumber || user.contact.whatsappNumber))
+      for (const [key, value] of Object.entries(input[field] ?? {})) {
+        if (field === 'contact' && key === 'whatsappNumber' && (value === '' || value === null)) {
+          unsets['contact.whatsappNumber'] = 1;
+        } else {
+          changes[`${field}.${key}`] = value;
+        }
+      }
+    const effectiveNumber = unsets['contact.whatsappNumber']
+      ? null
+      : (input.contact?.whatsappNumber ?? user.contact.whatsappNumber);
+    const effectiveEnabled = input.contact?.whatsappEnabled ?? user.contact.whatsappEnabled;
+    if (effectiveEnabled && !effectiveNumber)
       throw denied(422, 'VALIDATION_ERROR', 'Enter an international WhatsApp number first.');
+    const update = {
+      ...(Object.keys(changes).length && { $set: changes }),
+      ...(Object.keys(unsets).length && { $unset: unsets }),
+    };
     const updated = await User.findOneAndUpdate(
       { _id: user.id, status: 'ACTIVE', authVersion: user.authVersion },
-      { $set: changes },
+      update,
       { returnDocument: 'after', runValidators: true },
     );
     if (!updated) throw unauthorized();

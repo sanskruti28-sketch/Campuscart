@@ -13,10 +13,11 @@ import { denied } from '../auth/service.js';
 import { resolveOrder, queueReconciliation } from './orderReview.js';
 import { orderDTO } from '../orders/service.js';
 import { Category } from '../../database.js';
-import { Conversation, Notification } from '../messaging/models.js';
-import { conversationDTO } from '../messaging/service.js';
+import { Conversation, Message, Notification } from '../messaging/models.js';
 import { Wish } from '../listings/models.js';
 import {dailyActivity,reviewEvents} from './analytics.js';
+import { pageQuery, pageMeta } from '../../lib/pagination.js';
+import { emitUserRevoked } from '../../lib/sessionEvents.js';
 const reason = z.string().trim().min(1).max(2000),
   version = z.number().int().nonnegative();
 const counts = async (model, filter = {}) =>
@@ -40,8 +41,8 @@ export function adminRoutes(identity, config) {
   router.use('/admin',authorize('admin'));
   router.use(['/reports','/me/reports','/me/dashboard'],authorize('student'));
   router.param('id', (req, res, next, id) => (objectId.safeParse(id).success ? next() : next(missing())));
-  const send = (res, data, status = 200) =>
-    res.status(status).json({ success: true, data, meta: res.locals.meta });
+  const send = (res, data, status = 200, meta = {}) =>
+    res.status(status).json({ success: true, data, meta: { ...res.locals.meta, ...meta } });
   const run = (req, body, fn) => command(req.actor, req.path, req.get('Idempotency-Key'), body, fn);
   router.post(
     '/reports',
@@ -60,12 +61,22 @@ export function adminRoutes(identity, config) {
       send(res, reportDTO(await Report.findById(r.id)), r.replayed ? 200 : 201);
     },
   );
-  router.get('/me/reports', async (req, res) =>
-    send(
-      res,
-      (await Report.find({ reporterId: req.actor.id }).sort({ _id: -1 }).limit(100)).map((r) => reportDTO(r)),
-    ),
-  );
+  router.get('/me/reports', async (req, res) => {
+    const { status, page, limit } = parse(
+      z.strictObject({
+        status: z.enum(['OPEN', 'IN_REVIEW', 'RESOLVED', 'DISMISSED']).optional(),
+        ...pageQuery,
+      }),
+      req.query,
+    );
+    const filter = { reporterId: req.actor.id, ...(status && { status }) };
+    const total = await Report.countDocuments(filter);
+    const rows = await Report.find(filter)
+      .sort({ _id: -1 })
+      .skip((page - 1) * limit)
+      .limit(limit);
+    send(res, rows.map((r) => reportDTO(r)), 200, pageMeta(page, limit, total));
+  });
   router.get('/me/reports/:id', async (req, res) => {
     const r = await Report.findOne({ _id: req.params.id, reporterId: req.actor.id });
     if (!r) throw missing();
@@ -76,18 +87,35 @@ export function adminRoutes(identity, config) {
       z.strictObject({
         status: z.enum(['OPEN', 'IN_REVIEW', 'RESOLVED', 'DISMISSED']).optional(),
         targetType: z.enum(['LISTING', 'USER', 'MESSAGE', 'ORDER']).optional(),
+        ...pageQuery,
       }),
       req.query,
     );
+    const filter = {
+      ...(q.status && { status: q.status }),
+      ...(q.targetType && { targetType: q.targetType }),
+    };
+    const total = await Report.countDocuments(filter);
+    const rows = await Report.find(filter)
+      .sort({ _id: 1 })
+      .skip((q.page - 1) * q.limit)
+      .limit(q.limit);
+    const reporterIds = [...new Set(rows.map((r) => String(r.reporterId)))];
+    const reporters = new Map(
+      (await User.find({ _id: { $in: reporterIds } }).select('name')).map((u) => [String(u._id), u]),
+    );
     send(
       res,
-      (await Report.find(q).sort({ _id: 1 }).limit(100)).map((r) => reportDTO(r, true)),
+      rows.map((r) => reportDTO(r, true, reporters.get(String(r.reporterId)))),
+      200,
+      pageMeta(q.page, q.limit, total),
     );
   });
   router.get('/admin/reports/:id', async (req, res) => {
     const r = await Report.findById(req.params.id);
     if (!r) throw missing();
-    send(res, reportDTO(r, true));
+    const reporter = await User.findById(r.reporterId).select('name');
+    send(res, reportDTO(r, true, reporter));
   });
   const reportActions = {
     claim: { takeoverReason: reason.optional() },
@@ -101,13 +129,16 @@ export function adminRoutes(identity, config) {
       const r = await run(req, input, (s) =>
         reviewReport(req.actor, req.params.id, action, input, s, res.locals.meta.requestId),
       );
-      send(res, reportDTO(await Report.findById(r.id), true));
+      const updated = await Report.findById(r.id);
+      const reporter = await User.findById(updated.reporterId).select('name');
+      send(res, reportDTO(updated, true, reporter));
     });
   router.get('/admin/users', async (req, res) => {
-    const { q, status } = parse(
+    const { q, status, page, limit } = parse(
       z.strictObject({
         q: z.string().max(100).optional(),
         status: z.enum(['PENDING_VERIFICATION', 'ACTIVE', 'SUSPENDED', 'DEACTIVATED']).optional(),
+        ...pageQuery,
       }),
       req.query,
     );
@@ -116,7 +147,12 @@ export function adminRoutes(identity, config) {
       const safe = q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
       filter.$or = [{ name: { $regex: safe, $options: 'i' } }, { email: { $regex: safe, $options: 'i' } }];
     }
-    send(res, (await User.find(filter).sort({ _id: -1 }).limit(100)).map(userDTO));
+    const total = await User.countDocuments(filter);
+    const rows = await User.find(filter)
+      .sort({ _id: -1 })
+      .skip((page - 1) * limit)
+      .limit(limit);
+    send(res, rows.map(userDTO), 200, pageMeta(page, limit, total));
   });
   router.get('/admin/users/:id', async (req, res) => {
     const u = await User.findById(req.params.id);
@@ -132,12 +168,19 @@ export function adminRoutes(identity, config) {
       const r = await run(req, body, (s) =>
         changeStatus(req.actor, req.params.id, action, body, s, config, res.locals.meta.requestId),
       );
+      if (action === 'suspend') emitUserRevoked(r.id);
       send(res, userDTO(await User.findById(r.id)));
     });
-  router.get('/admin/audit-logs', async (req, res) =>
+  router.get('/admin/audit-logs', async (req, res) => {
+    const { page, limit } = parse(z.strictObject({ ...pageQuery }), req.query);
+    const total = await Audit.countDocuments();
+    const rows = await Audit.find()
+      .sort({ _id: -1 })
+      .skip((page - 1) * limit)
+      .limit(limit);
     send(
       res,
-      (await Audit.find().sort({ _id: -1 }).limit(100)).map((a) => ({
+      rows.map((a) => ({
         id: a.id,
         actorId: a.actorId,
         action: a.action,
@@ -148,8 +191,10 @@ export function adminRoutes(identity, config) {
         after: a.after,
         createdAt: a.createdAt,
       })),
-    ),
-  );
+      200,
+      pageMeta(page, limit, total),
+    );
+  });
   router.get('/admin/dashboard', async (req, res) => {
     const query = parse(
       z.strictObject({
@@ -235,20 +280,87 @@ export function adminRoutes(identity, config) {
     });
   });
   router.get('/me/dashboard', async (req, res) => {
-    let unreadConversations = 0;
-    for await (const c of Conversation.find({ participantIds: req.actor._id }).cursor())
-      if ((await conversationDTO(c, req.actor)).unreadCount > 0) unreadConversations++;
+    const meId = String(req.actor._id);
+    const [
+      unreadRows,
+      buyingCounts,
+      wishlistCount,
+      listingCounts,
+      sellingCounts,
+      activeBuying,
+      activeSelling,
+      unreadNotifications,
+    ] = await Promise.all([
+      Conversation.aggregate([
+        { $match: { participantIds: req.actor._id } },
+        {
+          $project: {
+            cursor: { $ifNull: [{ $getField: { field: meId, input: '$readCursors' } }, 0] },
+          },
+        },
+        {
+          $lookup: {
+            from: Message.collection.name,
+            let: { cid: '$_id', cursor: '$cursor' },
+            pipeline: [
+              {
+                $match: {
+                  $expr: {
+                    $and: [
+                      { $eq: ['$conversationId', '$$cid'] },
+                      { $ne: ['$senderId', req.actor._id] },
+                      { $eq: ['$status', 'VISIBLE'] },
+                      { $gt: ['$sequence', '$$cursor'] },
+                    ],
+                  },
+                },
+              },
+              { $limit: 1 },
+              { $project: { _id: 1 } },
+            ],
+            as: 'unread',
+          },
+        },
+        { $match: { 'unread.0': { $exists: true } } },
+        { $count: 'count' },
+      ]),
+      counts(Order, { buyerId: req.actor._id }),
+      Wish.countDocuments({ userId: req.actor._id }),
+      counts(Listing, { sellerId: req.actor._id }),
+      counts(Order, { sellerId: req.actor._id }),
+      Order.find({ status: { $in: ['RESERVED', 'CONFIRMED', 'REVIEW_REQUIRED'] }, buyerId: req.actor._id })
+        .sort({ updatedAt: -1, _id: -1 })
+        .limit(5)
+        .select('status amountMinor paymentMethod paymentStatus itemSnapshot.title updatedAt reservation.expiresAt'),
+      Order.find({ status: { $in: ['RESERVED', 'CONFIRMED', 'REVIEW_REQUIRED'] }, sellerId: req.actor._id })
+        .sort({ updatedAt: -1, _id: -1 })
+        .limit(5)
+        .select('status amountMinor paymentMethod paymentStatus itemSnapshot.title updatedAt reservation.expiresAt'),
+      Notification.countDocuments({ userId: req.actor.id, readAt: null }),
+    ]);
+    const mapOrder = (o) => ({
+      id: o.id,
+      title: o.itemSnapshot?.title,
+      status: o.status,
+      paymentMethod: o.paymentMethod,
+      paymentStatus: o.paymentStatus,
+      amountMinor: o.amountMinor,
+      reservationExpiresAt: o.reservation?.expiresAt,
+      updatedAt: o.updatedAt,
+    });
     send(res, {
       buying: {
-        countByStatus: await counts(Order, { buyerId: req.actor._id }),
-        wishlistCount: await Wish.countDocuments({ userId: req.actor._id }),
+        countByStatus: buyingCounts,
+        wishlistCount,
+        activeOrders: activeBuying.map(mapOrder),
       },
       selling: {
-        listingCountByStatus: await counts(Listing, { sellerId: req.actor._id }),
-        orderCountByStatus: await counts(Order, { sellerId: req.actor._id }),
+        listingCountByStatus: listingCounts,
+        orderCountByStatus: sellingCounts,
+        activeOrders: activeSelling.map(mapOrder),
       },
-      unreadNotifications: await Notification.countDocuments({ userId: req.actor.id, readAt: null }),
-      unreadConversations,
+      unreadNotifications,
+      unreadConversations: unreadRows[0]?.count ?? 0,
     });
   });
   router.get('/admin/categories', async (req, res) =>
@@ -326,14 +438,38 @@ export function adminRoutes(identity, config) {
         );
       },
     );
-  router.get('/admin/orders', async (req, res) =>
+  router.get('/admin/orders', async (req, res) => {
+    const query = parse(
+      z.strictObject({
+        status: z.enum(Order.schema.path('status').enumValues).optional(),
+        paymentMethod: z.enum(['OFFLINE', 'ONLINE_TEST']).optional(),
+        paymentStatus: z
+          .enum([
+            'OFFLINE_PENDING',
+            'OFFLINE_BUYER_REPORTED',
+            'OFFLINE_ACKNOWLEDGED',
+            'OFFLINE_DISPUTED',
+            'TEST_PENDING',
+            'TEST_PROCESSING',
+            'TEST_SUCCEEDED',
+            'TEST_FAILED',
+            'TEST_REVIEW_REQUIRED',
+          ])
+          .optional(),
+        ...pageQuery,
+      }),
+      req.query,
+    );
+    const filter = {
+      ...(query.status && { status: query.status }),
+      ...(query.paymentMethod && { paymentMethod: query.paymentMethod }),
+      ...(query.paymentStatus && { paymentStatus: query.paymentStatus }),
+    };
+    const total = await Order.countDocuments(filter);
+    const rows = await Order.find(filter).sort({ _id: -1 }).skip((query.page - 1) * query.limit).limit(query.limit);
     send(
       res,
-      (
-        await Order.find(req.query.status ? { status: parse(z.string().max(40), req.query.status) } : {})
-          .sort({ _id: -1 })
-          .limit(100)
-      ).map((o) => ({
+      rows.map((o) => ({
         id: o.id,
         title: o.itemSnapshot.title,
         status: o.status,
@@ -341,31 +477,72 @@ export function adminRoutes(identity, config) {
         holdsClaim: o.holdsClaim,
         version: o.version,
       })),
-    ),
-  );
-  router.get('/admin/orders/:id/events', async (req, res) =>
+      200,
+      pageMeta(query.page, query.limit, total),
+    );
+  });
+  router.get('/admin/orders/:id/events', async (req, res) => {
+    const { page, limit } = parse(z.strictObject({ ...pageQuery }), req.query);
+    const filter = { orderId: req.params.id };
+    const total = await OrderEvent.countDocuments(filter);
+    const rows = await OrderEvent.find(filter)
+      .sort({ _id: -1 })
+      .skip((page - 1) * limit)
+      .limit(limit);
     send(
       res,
-      (await OrderEvent.find({ orderId: req.params.id }).sort({ _id: -1 }).limit(100)).map((e) => ({
+      rows.map((e) => ({
+        id: e.id,
         eventType: e.eventType,
         fromStatus: e.fromStatus,
         toStatus: e.toStatus,
         createdAt: e.createdAt,
       })),
-    ),
-  );
-  router.get('/admin/payment-events', async (req, res) =>
+      200,
+      pageMeta(page, limit, total),
+    );
+  });
+  router.get('/admin/payment-events', async (req, res) => {
+    const { state, eventType, page, limit } = parse(
+      z.strictObject({
+        state: z
+          .enum(['RECEIVED', 'PROCESSING', 'PROCESSED', 'RETRYABLE', 'REVIEW_REQUIRED', 'IGNORED'])
+          .optional(),
+        eventType: z
+          .enum([
+            'payment.authorized',
+            'payment.captured',
+            'payment.failed',
+            'order.paid',
+            'refund.processed',
+          ])
+          .optional(),
+        ...pageQuery,
+      }),
+      req.query,
+    );
+    const filter = {
+      ...(state && { state }),
+      ...(eventType && { eventType }),
+    };
+    const total = await Inbox.countDocuments(filter);
+    const rows = await Inbox.find(filter)
+      .sort({ _id: -1 })
+      .skip((page - 1) * limit)
+      .limit(limit);
     send(
       res,
-      (await Inbox.find().sort({ _id: -1 }).limit(100)).map((e) => ({
+      rows.map((e) => ({
         id: e.id,
         eventType: e.eventType,
         state: e.state,
         attemptCount: e.attemptCount,
         createdAt: e.createdAt,
       })),
-    ),
-  );
+      200,
+      pageMeta(page, limit, total),
+    );
+  });
   router.get('/admin/orders/:id', async (req, res) => {
     const o = await Order.findById(req.params.id);
     if (!o) throw missing();

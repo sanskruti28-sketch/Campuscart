@@ -26,29 +26,32 @@ const user = new Schema(
     avatar: {
       publicId: String,
       assetId: String,
+      secureUrl: String,
       width: Number,
       height: Number,
       format: String,
-      version: Number,
+      version: String,
     },
     avatarVersion: { type: Number, default: 0 },
   },
   { timestamps: true, strict: 'throw' },
 );
 export const User = mongoose.model('User', user);
-const challenge = new Schema({
-  userId: id,
-  purpose: String,
-  tokenDigest: { type: String, unique: true },
-  expiresAt: { type: Date, expires: 0 },
-  consumedAt: Date,
-  attemptCount: Number,
-});
+const challenge = new Schema(
+  {
+    userId: id,
+    purpose: String,
+    tokenDigest: { type: String, unique: true },
+    expiresAt: { type: Date, expires: 0 },
+    consumedAt: Date,
+    attemptCount: Number,
+  },
+  { strict: 'throw' },
+);
 challenge.index({ userId: 1, purpose: 1 }, { unique: true });
 export const Challenge = mongoose.model('AuthChallenge', challenge, 'auth_challenges');
-export const Session = mongoose.model(
-  'Session',
-  new Schema({
+const sessionSchema = new Schema(
+  {
     userId: id,
     sessionId: { type: String, unique: true },
     authVersion: Number,
@@ -57,8 +60,15 @@ export const Session = mongoose.model(
     refreshTokenDigest: String,
     previousRefreshTokenDigest: String,
     refreshRotatedAt: Date,
-  }),
+  },
+  { strict: 'throw' },
 );
+sessionSchema.index(
+  { refreshTokenDigest: 1 },
+  { unique: true, partialFilterExpression: { refreshTokenDigest: { $type: 'string' } } },
+);
+sessionSchema.index({ userId: 1, revokedAt: 1 });
+export const Session = mongoose.model('Session', sessionSchema);
 export function self(user) {
   const { name, email, role, status, emailVerifiedAt, profile, contact, createdAt } = user;
   return {
@@ -72,7 +82,9 @@ export function self(user) {
       department: profile.department,
       year: profile.year,
       bio: profile.bio,
-      ...(user.avatar?.publicId && { avatarUrl: `/api/v1/media/users/${user.id}/avatar` }),
+      ...(user.avatar?.publicId && {
+        avatarUrl: user.avatar.secureUrl ?? `/api/v1/media/users/${user.id}/avatar`,
+      }),
     },
     contact,
     createdAt,

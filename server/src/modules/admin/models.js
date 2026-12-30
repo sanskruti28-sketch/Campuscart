@@ -8,7 +8,9 @@ const schema = new Schema(
     reasonCode: String,
     description: String,
     status: { type: String, enum: ['OPEN', 'IN_REVIEW', 'RESOLVED', 'DISMISSED'], default: 'OPEN' },
-    evidenceImages: [{ publicId: String, assetId: String, version: Number, format: String }],
+    evidenceImages: [
+      { publicId: String, assetId: String, version: String, format: String, secureUrl: String },
+    ],
     evidenceImageIds: [String],
     assignedAdminId: id,
     resolvedBy: id,
@@ -17,8 +19,10 @@ const schema = new Schema(
     resolvedAt: Date,
     version: { type: Number, default: 0 },
   },
-  { timestamps: true },
+  { timestamps: true, strict: 'throw' },
 );
 schema.index({ status: 1, createdAt: 1 });
 schema.index({ reporterId: 1, createdAt: -1 });
+schema.index({ targetType: 1, targetId: 1, createdAt: -1 });
+schema.index({ assignedAdminId: 1, status: 1, createdAt: 1 });
 export const Report = mongoose.model('Report', schema);

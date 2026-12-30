@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { emailConfig, createEmailService, emailTemplates } from '../../server/src/email.js';
+import { emailConfig, createEmailService, emailTemplates } from '../../server/src/lib/email.js';
 
-const sender = 'cyph3r.spam@gmail.com';
+const sender = 'mailer@example.test';
 const gmail = {
   SMTP_HOST: 'smtp.gmail.com',
   SMTP_PORT: '465',
@@ -11,6 +11,24 @@ const gmail = {
   SMTP_PASSWORD: 'app-password-only-in-ignored-env',
 };
 
+test('SMTP sender accepts a plain address or constrained display name and rejects header injection', () => {
+  assert.equal(
+    emailConfig({ ...gmail, SMTP_FROM: 'Campus Cart <mailer@example.test>' }).from,
+    'Campus Cart <mailer@example.test>',
+  );
+  assert.doesNotThrow(() =>
+    createEmailService(emailConfig({ ...gmail, SMTP_FROM: 'Campus Cart <mailer@example.test>' }), {
+      transport: { sendMail: async () => ({}), verify: async () => true },
+    }),
+  );
+  for (const SMTP_FROM of [
+    'Campus Cart <not-an-email>',
+    'Campus Cart <mailer@example.test>\r\nBcc: other@example.com',
+    'Campus Cart <mailer@example.test> trailing',
+    'Campus Cart mailer@example.test',
+  ])
+    assert.throws(() => emailConfig({ ...gmail, SMTP_FROM }), /Invalid SMTP sender/);
+});
 test('SMTP configuration enables only with a complete, TLS-safe credential set', () => {
   assert.equal(emailConfig({}), null);
   assert.equal(emailConfig({ ...gmail, SMTP_PASSWORD: '' }), null);
@@ -159,37 +177,37 @@ test('email service sends through an injected transport, validates messages and 
     sendMail: async (message) => {
       if (failure) throw failure;
       sent.push(message);
-      return { messageId: '<fixture@campus-cart.test>' };
+      return { messageId: '<fixture@tcetmumbai.in>' };
     },
     verify: async () => true,
   };
   const email = createEmailService({ from: sender }, { transport });
   assert.equal(await email.verify(), true);
-  await email.sendTemplate('EMAIL_VERIFICATION', 'student@campus-cart.test', {
+  await email.sendTemplate('EMAIL_VERIFICATION', 'student@tcetmumbai.in', {
     name: 'Student',
     url: 'http://127.0.0.1:5173/verify-email#token=abc',
   });
   assert.equal(sent.length, 1);
   assert.equal(sent[0].from, sender);
-  assert.equal(sent[0].to, 'student@campus-cart.test');
+  assert.equal(sent[0].to, 'student@tcetmumbai.in');
   assert.equal(sent[0].subject, 'Verify your Campus Cart email');
-  await assert.rejects(() => email.sendTemplate('UNKNOWN', 'student@campus-cart.test'));
+  await assert.rejects(() => email.sendTemplate('UNKNOWN', 'student@tcetmumbai.in'));
   await assert.rejects(() => email.sendTemplate('EMAIL_VERIFICATION', 'not-an-email', {}));
   await assert.rejects(() =>
     email.send({
-      to: 'student@campus-cart.test',
+      to: 'student@tcetmumbai.in',
       subject: 'bad\r\nBcc: attacker@example.com',
       text: 'Body',
     }),
   );
   await assert.rejects(() =>
-    email.send({ to: 'student@campus-cart.test', subject: 'Subject', text: '   ' }),
+    email.send({ to: 'student@tcetmumbai.in', subject: 'Subject', text: '   ' }),
   );
   assert.equal(sent.length, 1);
   failure = Error('SMTP temporary failure');
   await assert.rejects(
     () =>
-      email.sendTemplate('PASSWORD_RESET', 'student@campus-cart.test', {
+      email.sendTemplate('PASSWORD_RESET', 'student@tcetmumbai.in', {
         url: 'http://127.0.0.1:5173/reset-password#token=abc',
       }),
     /SMTP temporary failure/,

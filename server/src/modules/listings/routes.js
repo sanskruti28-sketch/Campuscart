@@ -1,19 +1,20 @@
 import { Router } from 'express';
+import { rateLimit } from 'express-rate-limit';
 import { z } from 'zod';
 import multer from 'multer';
-import { createHmac, timingSafeEqual } from 'node:crypto';
 import mongoose from 'mongoose';
 import { Listing, Wish } from './models.js';
 import { Category } from '../../database.js';
 import { User } from '../auth/models.js';
 import { denied } from '../auth/service.js';
 import { attach, clearAvatar, scheduleCleanup } from './media.js';
-import { command, currentListing, project, mutateListing, missing, editable, revise } from './service.js';
+import { command, currentListing, project, projectMany, mutateListing, missing, editable, revise } from './service.js';
 import { self } from '../auth/models.js';
 import { Order } from '../orders/models.js';
 import { Conversation } from '../messaging/models.js';
 import { Report } from '../admin/models.js';
 import { Review } from './models.js';
+import { pageQuery, pageMeta } from '../../lib/pagination.js';
 const id = z.string().regex(/^[a-f0-9]{24}$/);
 const version = z.number().int().nonnegative();
 const condition = z.enum(['LIKE_NEW', 'GOOD', 'FAIR', 'POOR']);
@@ -66,7 +67,7 @@ export function listingRoutes(service, config, provider) {
         minPriceMinor: z.coerce.number().int().nonnegative().optional(),
         maxPriceMinor: z.coerce.number().int().nonnegative().optional(),
         sort: z.enum(['newest', 'oldest', 'price_asc', 'price_desc']).default('newest'),
-        cursor: z.string().max(200).optional(),
+        page: z.coerce.number().int().min(1).default(1),
         limit: z.coerce.number().int().min(1).max(100).default(20),
         ...(!catalog && {
           status: z
@@ -101,25 +102,6 @@ export function listingRoutes(service, config, provider) {
         ...(query.minPriceMinor !== undefined && { $gte: query.minPriceMinor }),
         ...(query.maxPriceMinor !== undefined && { $lte: query.maxPriceMinor }),
       };
-    const { cursor, ...bound } = query;
-    const sign = (n) =>
-      createHmac('sha256', config.cursorKey)
-        .update(JSON.stringify([req.actor?.id ?? null, scope, bound, n]))
-        .digest('base64url');
-    let offset = 0;
-    if (cursor) {
-      const [raw, mac] = cursor.split('.');
-      offset = Number(raw);
-      const expected = sign(offset);
-      if (
-        !Number.isSafeInteger(offset) ||
-        offset < 0 ||
-        !mac ||
-        Buffer.byteLength(mac) !== expected.length ||
-        !timingSafeEqual(Buffer.from(expected), Buffer.from(mac))
-      )
-        throw denied(400, 'INVALID_CURSOR', 'Invalid results cursor.');
-    }
     const sortField = query.sort.startsWith('price')
       ? 'priceMinor'
       : catalog
@@ -152,21 +134,30 @@ export function listingRoutes(service, config, provider) {
         },
         { $match: { 'owner.0': { $exists: true }, 'category.0': { $exists: true } } },
       );
-    const rows = await Listing.aggregate([
+    const [result] = await Listing.aggregate([
       ...pipeline,
-      { $sort: { [sortField]: dir, _id: dir } },
-      { $skip: offset },
-      { $limit: query.limit + 1 },
+      {
+        $facet: {
+          rows: [
+            { $sort: { [sortField]: dir, _id: dir } },
+            { $skip: (query.page - 1) * query.limit },
+            { $limit: query.limit },
+          ],
+          total: [{ $count: 'count' }],
+        },
+      },
     ]);
-    const more = rows.length > query.limit;
+    const total = result.total[0]?.count ?? 0;
     send(
       res,
-      await Promise.all(rows.slice(0, query.limit).map((row) => project(req.actor, Listing.hydrate(row)))),
+      await projectMany(req.actor, result.rows.map((row) => Listing.hydrate(row))),
       200,
       {
+        page: query.page,
         limit: query.limit,
-        hasMore: more,
-        nextCursor: more ? `${offset + query.limit}.${sign(offset + query.limit)}` : null,
+        total,
+        totalPages: Math.ceil(total / query.limit),
+        hasMore: query.page * query.limit < total,
       },
     );
   };
@@ -178,6 +169,7 @@ export function listingRoutes(service, config, provider) {
   router.get('/media/catalog/:id/images/:index', async (req,res) => {
     const item = await currentListing(null, req.params.id);
     if (!/^[0-4]$/.test(req.params.index)) throw missing();
+    res.setHeader('Cache-Control', 'public, max-age=300');
     await stream(req,res,item.images[Number(req.params.index)]);
   });
   router.get('/me/listings', student, browse('owner'));
@@ -205,7 +197,23 @@ export function listingRoutes(service, config, provider) {
       action === 'create' && !result.replayed ? 201 : 200,
     );
   };
-  router.post('/listings', student, mutation('create', fields));
+  const createLimit = rateLimit({
+    windowMs: 3600000,
+    limit: config?.rateLimits?.listingCreatePerHour ?? 10,
+    keyGenerator: (req) => `${req.actor.id}:listing-create`,
+    standardHeaders: 'draft-8',
+    legacyHeaders: false,
+    handler: (req, res, next) => next(denied(429, 'RATE_LIMITED', 'Too many listings created. Try again later.')),
+  });
+  const uploadLimit = rateLimit({
+    windowMs: 60000,
+    limit: config?.rateLimits?.uploadPerMin ?? 10,
+    keyGenerator: (req) => `${req.actor.id}:upload`,
+    standardHeaders: 'draft-8',
+    legacyHeaders: false,
+    handler: (req, res, next) => next(denied(429, 'RATE_LIMITED', 'Too many image uploads. Try again shortly.')),
+  });
+  router.post('/listings', student, createLimit, mutation('create', fields));
   router.patch('/listings/:id', student, mutation('edit', { ...fields, expectedVersion: version }));
   router.post('/listings/:id/submit', student, mutation('submit', { expectedVersion: version }));
   router.delete('/listings/:id', student, mutation('withdraw', { expectedVersion: version }));
@@ -223,7 +231,7 @@ export function listingRoutes(service, config, provider) {
     storage: multer.memoryStorage(),
     limits: { fileSize: 5242880, files: 1, fields: 1, parts: 2 },
   });
-  router.put('/me/avatar', auth(), upload.single('image'), async (req, res) =>
+  router.put('/me/avatar', auth(), uploadLimit, upload.single('image'), async (req, res) =>
     send(res, self(await attach(req.actor, null, req.get('Idempotency-Key'), null, req.file, provider))),
   );
   router.delete('/me/avatar', auth(), async (req, res) => send(res, await clearAvatar(req.actor)));
@@ -311,7 +319,11 @@ export function listingRoutes(service, config, provider) {
           ],
         }))
       ) {
-        const item = await Listing.findOne({ sellerId: u.id, status: 'ACTIVE' });
+        const item = await Listing.findOne({
+          sellerId: u.id,
+          status: 'ACTIVE',
+          $expr: { $eq: ['$approvedRevision', '$contentRevision'] },
+        });
         if (!item) throw missing();
         await currentListing(req.actor, item.id);
       }
@@ -332,21 +344,33 @@ export function listingRoutes(service, config, provider) {
     router.get(path, access, async (req, res) => {
       const item = await currentListing(req.actor, req.params.id);
       if (req.actor.role !== 'admin' && !item.sellerId.equals(req.actor._id)) throw missing();
+      const { page, limit } = parsed(z.strictObject({ ...pageQuery }), req.query);
+      const total = await Review.countDocuments({ listingId: item.id });
       send(
         res,
-        (await Review.find({ listingId: item.id }).sort({ _id: -1 }).limit(100)).map((r) => ({
+        (
+          await Review.find({ listingId: item.id })
+            .sort({ _id: -1 })
+            .skip((page - 1) * limit)
+            .limit(limit)
+        ).map((r) => ({
           id: r.id,
           contentRevision: r.contentRevision,
           action: r.action,
           reason: r.reason,
           createdAt: r.createdAt,
         })),
+        200,
+        pageMeta(page, limit, total),
       );
     });
   router.post(
     '/listings/:id/images',
     student,
+    uploadLimit,
     async (req, res, next) => {
+      if (!/^[\w-]{8,128}$/.test(req.get('Idempotency-Key') ?? ''))
+        throw denied(422, 'INVALID_UPLOAD', 'Select an image and supply a request key.');
       const item = await currentListing(req.actor, req.params.id);
       if (!item.sellerId.equals(req.actor._id)) throw missing();
       next();
@@ -407,25 +431,45 @@ export function listingRoutes(service, config, provider) {
     send(res, { listingId: req.params.id, saved: false });
   });
   router.get('/me/wishlist', student, async (req, res) => {
-    const entries = await Wish.find({ userId: req.actor.id }).sort({ _id: -1 }).limit(100);
+    const { page, limit } = parsed(z.strictObject({ ...pageQuery }), req.query);
+    const filter = { userId: req.actor.id };
+    const total = await Wish.countDocuments(filter);
+    const entries = await Wish.find(filter)
+      .sort({ _id: -1 })
+      .skip((page - 1) * limit)
+      .limit(limit);
+    const listingIds = entries.map((e) => e.listingId);
+    const items = listingIds.length
+      ? await Listing.find({ _id: { $in: listingIds }, status: 'ACTIVE' })
+      : [];
+    const approved = items.filter((item) => item.approvedRevision === item.contentRevision);
+    const sellerIds = [...new Set(approved.map((i) => String(i.sellerId)))];
+    const categoryIds = [...new Set(approved.map((i) => String(i.categoryId)))];
+    const [activeSellers, enabledCategories] = await Promise.all([
+      sellerIds.length
+        ? User.find({ _id: { $in: sellerIds }, status: 'ACTIVE', emailVerifiedAt: { $type: 'date' } }).select('_id')
+        : [],
+      categoryIds.length
+        ? Category.find({ _id: { $in: categoryIds }, enabled: true }).select('_id')
+        : [],
+    ]);
+    const okSellers = new Set(activeSellers.map((s) => s.id));
+    const okCategories = new Set(enabledCategories.map((c) => c.id));
+    const visible = approved.filter(
+      (item) => okSellers.has(String(item.sellerId)) && okCategories.has(String(item.categoryId)),
+    );
+    const projected = await projectMany(req.actor, visible);
+    const byId = new Map(projected.map((p) => [p.id, p]));
     send(
       res,
-      await Promise.all(
-        entries.map(async (e) => {
-          try {
-            const item = await currentListing(req.actor, e.listingId);
-            if (item.status === 'ACTIVE')
-              return {
-                listingId: e.listingId,
-                availability: 'AVAILABLE',
-                listing: await project(req.actor, item),
-              };
-          } catch (err) {
-            if (err.code !== 'NOT_FOUND') throw err;
-          }
-          return { listingId: e.listingId, availability: 'UNAVAILABLE' };
-        }),
-      ),
+      entries.map((e) => {
+        const listing = byId.get(String(e.listingId));
+        return listing
+          ? { listingId: e.listingId, availability: 'AVAILABLE', listing }
+          : { listingId: e.listingId, availability: 'UNAVAILABLE' };
+      }),
+      200,
+      pageMeta(page, limit, total),
     );
   });
   return router;

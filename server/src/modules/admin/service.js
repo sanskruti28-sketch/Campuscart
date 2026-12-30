@@ -6,8 +6,8 @@ import { Message, Conversation } from '../messaging/models.js';
 import { conversationFor } from '../messaging/service.js';
 import { currentListing, missing, conflict } from '../listings/service.js';
 import { partyFilter, recordOrder } from '../orders/service.js';
-import { enqueue } from '../../outbox.js';
-import { enqueueEmail } from '../../emailOutbox.js';
+import { enqueue } from '../../lib/outbox.js';
+import { enqueueEmail } from '../../lib/emailOutbox.js';
 import { denied } from '../auth/service.js';
 export const userDTO = (u) => ({
   id: u.id,
@@ -19,7 +19,7 @@ export const userDTO = (u) => ({
   createdAt: u.createdAt,
   lastLoginAt: u.lastLoginAt,
 });
-export function reportDTO(r, admin = false) {
+export function reportDTO(r, admin = false, reporter = null) {
   return {
     id: r.id,
     targetType: r.targetType,
@@ -28,11 +28,25 @@ export function reportDTO(r, admin = false) {
     status: r.status,
     createdAt: r.createdAt,
     resolvedAt: r.resolvedAt,
+    ...(r.resolutionCode && { resolutionCode: r.resolutionCode }),
+    ...(['RESOLVED', 'DISMISSED'].includes(r.status) && {
+      resolutionSummary:
+        r.status === 'RESOLVED'
+          ? 'Review completed. See the recorded outcome status.'
+          : 'No action was taken on this report.',
+    }),
     ...(admin && {
       reporterId: r.reporterId,
+      ...(reporter && { reporter: { id: reporter.id, name: reporter.name } }),
       description: r.description,
       assignedAdminId: r.assignedAdminId,
       resolutionNotes: r.resolutionNotes,
+      resolvedBy: r.resolvedBy,
+      evidenceImages: (r.evidenceImages ?? []).map((image) => ({
+        publicId: image.publicId,
+        format: image.format,
+        secureUrl: `/api/v1/admin/reports/${r.id}/media/${Buffer.from(image.publicId).toString('base64url')}`,
+      })),
       version: r.version,
     }),
   };
@@ -54,6 +68,7 @@ export async function submitReport(actor, input, session) {
           assetId: i.assetId,
           version: i.version,
           format: i.format,
+          secureUrl: i.secureUrl,
         }))
       : [];
   if (targetType === 'ORDER' && !(await Order.exists(partyFilter(actor, targetId)).session(session)))
@@ -64,11 +79,21 @@ export async function submitReport(actor, input, session) {
     await conversationFor(actor, m.conversationId.toString(), session);
   }
   if (targetType === 'USER') {
-    const conversation = await Conversation.exists({
-      participantIds: { $all: [actor._id, targetId] },
-    }).session(session);
-    if (!conversation) {
-      const item = await Listing.findOne({ sellerId: targetId, status: 'ACTIVE' }).session(session);
+    if (String(targetId) === actor.id) throw denied(422, 'INVALID_REASON', 'You cannot report yourself.');
+    const linked =
+      (await Conversation.exists({ participantIds: { $all: [actor._id, targetId] } }).session(session)) ||
+      (await Order.exists({
+        $or: [
+          { buyerId: actor._id, sellerId: targetId },
+          { buyerId: targetId, sellerId: actor._id },
+        ],
+      }).session(session));
+    if (!linked) {
+      const item = await Listing.findOne({
+        sellerId: targetId,
+        status: 'ACTIVE',
+        $expr: { $eq: ['$approvedRevision', '$contentRevision'] },
+      }).session(session);
       if (!item) throw missing();
       await currentListing(actor, item.id, session);
     }
@@ -119,6 +144,10 @@ export async function reviewReport(actor, id, action, input, session, requestId)
         targetType: 'REPORT',
         targetId: r.id,
         title: `Your report was ${r.status.toLowerCase()}`,
+        body:
+          r.status === 'RESOLVED'
+            ? 'Review is complete. Open your report for the outcome status.'
+            : 'No action was taken on this report. Open your report for the outcome status.',
       });
       await enqueueEmail(session, `email:report:${id}:${r.status}`, r.reporterId, 'REPORT_DECISION', {
         reportId: r.id,

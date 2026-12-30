@@ -1,901 +1,2038 @@
 [
   {
     "id": "ADM-01",
-    "source": "ADMIN_AND_MODERATION.md",
+    "source": "docs/architecture/ADMIN_AND_MODERATION.md",
     "requirement": "Student/unauthenticated/revoked admin routes denied, no role escalation or privileged data leak",
-    "status": "NOT_STARTED",
-    "tests": [],
-    "evidence": []
+    "status": "PASS",
+    "tests": [
+      "tests/integration/admin-contracts.test.js::report lifecycle, evidence authorization, idempotent admin decisions and admin session revocation",
+      "tests/integration/admin-lifecycle.test.js::admin moderation, suspension, restoration, audit and guarded order review lifecycle",
+      "tests/integration/security-contracts.test.js::email normalization, challenge lifecycle, JWT validation, CSRF/cookie flags and profile strictness",
+      "tests/integration/identity.test.js::register, verify, rotate, logout, reset and deny revoked access with real persistence"
+    ],
+    "evidence": [
+      "Buyer gets 403 on admin dashboard/reports/audit/suspend/reconcile and seller gets 403 on payment-event reconcile; unauthenticated admin reports/dashboard/audit return 401; logged-out admin session gets 401 on dashboard/audit while a second admin still reads dashboard; registering or PATCHing role admin/status/verification fields is rejected 422 and never grants privileged access or leaks admin projections."
+    ],
+    "environment": "Local Windows, Node 26.15.1 (engines reserve 24.18.x), MongoDB Memory ReplSet 8.0.16 fixtures",
+    "testedRevision": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713 + uncommitted working tree",
+    "verifiedOn": "2026-12-27",
+    "testedCommit": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713"
   },
   {
     "id": "ADM-02",
-    "source": "ADMIN_AND_MODERATION.md",
+    "source": "docs/architecture/ADMIN_AND_MODERATION.md",
     "requirement": "Review valid exact pending revision; reject, revise/resubmit; visibility, reason, history and notification correct",
-    "status": "NOT_STARTED",
-    "tests": [],
-    "evidence": []
+    "status": "PASS",
+    "tests": [
+      "tests/integration/admin-lifecycle.test.js::admin moderation, suspension, restoration, audit and guarded order review lifecycle",
+      "tests/integration/commerce.test.js::moderation, discovery, protected photo, concurrent reservations and offline handoff",
+      "tests/e2e/journeys.test.js::browser: verification, moderation, offline reservation and handoff on desktop and mobile"
+    ],
+    "evidence": [
+      "Stale expectedVersion/contentRevision approval returns 409 and exact pending revision approves 200; reject without reason 422, reject with reason sets REJECTED, writes seller review history REJECT and safe NOTICE containing the reason; seller revises rejected draft, resubmits PENDING_REVIEW, stale approval 409, exact approval ACTIVE; editing an ACTIVE listing moves it to PENDING_REVIEW and hides it from public detail/catalog until re-approved; browser shows PENDING_REVIEW then admin approval and moderation history."
+    ],
+    "environment": "Local Windows, Node 26.15.1 (engines reserve 24.18.x), MongoDB Memory ReplSet 8.0.16 fixtures",
+    "testedRevision": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713 + uncommitted working tree",
+    "verifiedOn": "2026-12-27",
+    "testedCommit": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713"
   },
   {
     "id": "ADM-03",
-    "source": "ADMIN_AND_MODERATION.md",
+    "source": "docs/architecture/ADMIN_AND_MODERATION.md",
     "requirement": "Concurrent reviewers/seller edit or withdraw causes guarded stale conflict, no approval of wrong revision",
-    "status": "NOT_STARTED",
-    "tests": [],
-    "evidence": []
+    "status": "PASS",
+    "tests": [
+      "tests/integration/admin-contracts.test.js::valid reviewed retained-claim completion and concurrent moderation races preserve one decision",
+      "tests/integration/admin-lifecycle.test.js::admin moderation, suspension, restoration, audit and guarded order review lifecycle"
+    ],
+    "evidence": [
+      "Concurrent admin approve vs seller edit produces one 200 and one 409 with state ACTIVE or PENDING_REVIEW and matching audit count; concurrent approve vs seller withdraw produces one 200 and one 409; two reviewers approving the same revision produce one 200 and one 409 with exactly one APPROVE audit; stale approval after revision conflict is 409 and never approves a wrong revision."
+    ],
+    "environment": "Local Windows, Node 26.15.1 (engines reserve 24.18.x), MongoDB Memory ReplSet 8.0.16 fixtures",
+    "testedRevision": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713 + uncommitted working tree",
+    "verifiedOn": "2026-12-27",
+    "testedCommit": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713"
   },
   {
     "id": "ADM-04",
-    "source": "ADMIN_AND_MODERATION.md",
+    "source": "docs/architecture/ADMIN_AND_MODERATION.md",
     "requirement": "Remove active/reserved/sold listing; hide, preserve claim/snapshot/completion, safe order review",
-    "status": "NOT_STARTED",
-    "tests": [],
-    "evidence": []
+    "status": "PASS",
+    "tests": [
+      "tests/integration/admin-lifecycle.test.js::admin moderation, suspension, restoration, audit and guarded order review lifecycle",
+      "tests/integration/admin-contracts.test.js::valid reviewed retained-claim completion and concurrent moderation races preserve one decision"
+    ],
+    "evidence": [
+      "Removing ACTIVE listing requires reason (422 without), rejects stale version 409, hides it (public detail/catalog 404), preserves owner detail with moderation reason and rejects repeat removal 409; removing SOLD keeps soldOrderId, COMPLETED order and itemSnapshot; removing RESERVED preserves claimOrderId, moves order to REVIEW_REQUIRED LISTING_REMOVED with holdsClaim true, rejects party handoff 409, validates review version/decision and safe CANCEL_ORDER releases claim while listing stays REMOVED and unreservable; reviewed COMPLETE_ORDER retains payment/handoff facts and snapshot."
+    ],
+    "environment": "Local Windows, Node 26.15.1 (engines reserve 24.18.x), MongoDB Memory ReplSet 8.0.16 fixtures",
+    "testedCommit": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713",
+    "testedRevision": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713 + uncommitted working tree",
+    "verifiedOn": "2026-12-27"
   },
   {
     "id": "ADM-05",
-    "source": "ADMIN_AND_MODERATION.md",
+    "source": "docs/architecture/ADMIN_AND_MODERATION.md",
     "requirement": "Suspend student with active sessions/listings/orders; revoke/disconnect, no new purchases, related transactions reconciled",
-    "status": "NOT_STARTED",
-    "tests": [],
-    "evidence": []
+    "status": "PASS",
+    "tests": [
+      "tests/integration/admin-lifecycle.test.js::admin moderation, suspension, restoration, audit and guarded order review lifecycle"
+    ],
+    "evidence": [
+      "Buyer cannot suspend (403), admin cannot suspend admin peer (404), reasonCode required (422); suspension is idempotent by key, repeat with new key 409; suspending revokes /me and /me/listings (401), login (403), refresh (401) and live socket disconnect; suspended listings and active listings are hidden from public/catalog and new order is rejected 409; held order moves to REVIEW_REQUIRED PARTICIPANT_RESTRICTED, buyer cancel 409, admin resolve CANCEL_ORDER releases claim, and audit records USER_SUSPEND."
+    ],
+    "environment": "Local Windows, Node 26.15.1 (engines reserve 24.18.x), MongoDB Memory ReplSet 8.0.16 fixtures",
+    "testedCommit": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713",
+    "testedRevision": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713 + uncommitted working tree",
+    "verifiedOn": "2026-12-27"
   },
   {
     "id": "ADM-06",
-    "source": "ADMIN_AND_MODERATION.md",
+    "source": "docs/architecture/ADMIN_AND_MODERATION.md",
     "requirement": "Restore eligible student only; no fake verification, old session, withdrawn/sold listing or privileged peer change",
-    "status": "NOT_STARTED",
-    "tests": [],
-    "evidence": []
+    "status": "PASS",
+    "tests": [
+      "tests/integration/admin-lifecycle.test.js::admin moderation, suspension, restoration, audit and guarded order review lifecycle"
+    ],
+    "evidence": [
+      "Restoring unverified suspended account returns 409; restoring eligible seller returns ACTIVE, old access and refresh remain 401 while fresh login works; removed, pending, withdrawn and sold listings keep their state and sold order remains COMPLETED; withdrawn listing edit stays 409; admin cannot suspend/restore privileged peer (404); audit records USER_RESTORE."
+    ],
+    "environment": "Local Windows, Node 26.15.1 (engines reserve 24.18.x), MongoDB Memory ReplSet 8.0.16 fixtures",
+    "testedCommit": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713",
+    "testedRevision": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713 + uncommitted working tree",
+    "verifiedOn": "2026-12-27"
   },
   {
     "id": "ADM-07",
-    "source": "ADMIN_AND_MODERATION.md",
+    "source": "docs/architecture/ADMIN_AND_MODERATION.md",
     "requirement": "Valid report and unauthorized guessed target; idempotent retry, confidential evidence, no auto punishment",
-    "status": "NOT_STARTED",
-    "tests": [],
-    "evidence": []
+    "status": "PASS",
+    "tests": [
+      "tests/integration/admin-contracts.test.js::report lifecycle, evidence authorization, idempotent admin decisions and admin session revocation",
+      "tests/integration/commerce.test.js::moderation, discovery, protected photo, concurrent reservations and offline handoff",
+      "tests/e2e/journeys.test.js::browser: verification, moderation, offline reservation and handoff on desktop and mobile"
+    ],
+    "evidence": [
+      "Guessed listing/order/message/user report targets return 404, invalid reason 422, admin report submission 403; report create 201 OPEN, same key replay 200 same id, altered payload 409, single Report row; target listing remains ACTIVE (no automatic punishment); reporter projection omits reporterId/evidenceImages/assignedAdminId, unrelated users 404, admin report view/evidence media requires admin (401 guest, 403 buyer/seller, 200 admin), browser admin report/filter/evidence image works."
+    ],
+    "environment": "Local Windows, Node 26.15.1 (engines reserve 24.18.x), MongoDB Memory ReplSet 8.0.16 fixtures",
+    "testedRevision": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713 + uncommitted working tree",
+    "verifiedOn": "2026-12-27",
+    "testedCommit": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713"
   },
   {
     "id": "ADM-08",
-    "source": "ADMIN_AND_MODERATION.md",
+    "source": "docs/architecture/ADMIN_AND_MODERATION.md",
     "requirement": "Claim/reassign/resolution races; current reviewer/version, real linked action, reason and safe notices",
-    "status": "NOT_STARTED",
-    "tests": [],
-    "evidence": []
+    "status": "PASS",
+    "tests": [
+      "tests/integration/admin-contracts.test.js::report lifecycle, evidence authorization, idempotent admin decisions and admin session revocation",
+      "tests/integration/admin-lifecycle.test.js::admin moderation, suspension, restoration, audit and guarded order review lifecycle",
+      "tests/integration/commerce.test.js::moderation, discovery, protected photo, concurrent reservations and offline handoff"
+    ],
+    "evidence": [
+      "Claim replay returns same version 200 with one REPORT_CLAIM audit, changed key 409, non-admin claim 403, second admin stale claim 409, takeover with takeoverReason reassigns reviewer and bumps version; previous reviewer resolution 409; dismissal requires reason 422, stale version 409, success records resolutionSummary/resolvedAt, replay 200 single audit, later resolve 409; remove-message refuses unrelated target type 409; concurrent resolutions with same version produce one 200 and one 409, one audit and one REPORT_DECISION notice; reporter notice/email omit internal reason and leak no private notes."
+    ],
+    "environment": "Local Windows, Node 26.15.1 (engines reserve 24.18.x), MongoDB Memory ReplSet 8.0.16 fixtures",
+    "testedRevision": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713 + uncommitted working tree",
+    "verifiedOn": "2026-12-27",
+    "testedCommit": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713"
   },
   {
     "id": "ADM-09",
-    "source": "ADMIN_AND_MODERATION.md",
+    "source": "docs/architecture/ADMIN_AND_MODERATION.md",
     "requirement": "Remove specific reported message; redacted history, same sequence, correct unread, restricted evidence only",
-    "status": "NOT_STARTED",
-    "tests": [],
-    "evidence": []
+    "status": "PASS",
+    "tests": [
+      "tests/integration/commerce.test.js::moderation, discovery, protected photo, concurrent reservations and offline handoff",
+      "tests/integration/admin-contracts.test.js::report lifecycle, evidence authorization, idempotent admin decisions and admin session revocation",
+      "tests/e2e/journeys.test.js::browser: verification, moderation, offline reservation and handoff on desktop and mobile"
+    ],
+    "evidence": [
+      "Reported message seq 1 returns redacted body \"Message removed\" while seq 2 remains at same sequence; seller unread recalculates 2 to 1; read cursor cannot regress; reporter projection omits restricted evidence fields; buyer denied admin report 403 while admin list renders reporter and evidence; browser submits report, filters admin reports and sees evidence image."
+    ],
+    "environment": "Local Windows, Node 26.15.1 (engines reserve 24.18.x), MongoDB Memory ReplSet 8.0.16 fixtures",
+    "testedRevision": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713 + uncommitted working tree",
+    "verifiedOn": "2026-12-27",
+    "testedCommit": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713"
   },
   {
     "id": "ADM-10",
-    "source": "ADMIN_AND_MODERATION.md",
+    "source": "docs/architecture/ADMIN_AND_MODERATION.md",
     "requirement": "Test-payment mismatch, duplicate/delayed capture, uncertain expiry; trusted reconciliation, no fake mark-paid/live refund/payout or stolen claim",
-    "status": "NOT_STARTED",
-    "tests": [],
-    "evidence": []
+    "status": "PASS",
+    "tests": [
+      "tests/integration/admin-lifecycle.test.js::test-payment failure retry, dismissal, mismatch, conflicting captures and unmatched webhook review",
+      "tests/integration/payment-contracts.test.js::concurrent checkout, delayed capture, retained claim, verify guards, mismatched evidence and distinct webhook events",
+      "tests/integration/payment-recovery.test.js::reservation races, ambiguous checkout create, safe close and late capture after reassignment",
+      "tests/integration/admin-contracts.test.js::valid reviewed retained-claim completion and concurrent moderation races preserve one decision"
+    ],
+    "evidence": [
+      "Trusted reconciliation retains mismatched payment ID/amount/currency/refunded/wrong-provider-order attempts as REVIEW_REQUIRED with observed facts and zero accepted attempts; extra conflicting capture is retained without acceptance while first stays accepted and admin may return to CONFIRMED; concurrent verification workers accept at most one attempt; ambiguous checkout create recovers UNCERTAIN via receipt; expiry and late capture after reassignment move old order to REVIEW_REQUIRED without stealing the new buyer claim; admin resolve/reconcile paths enforce guarded decisions and require admin; no fake mark-paid, live refund or payout occurs."
+    ],
+    "environment": "Local Windows, Node 26.15.1 (engines reserve 24.18.x), MongoDB Memory ReplSet 8.0.16 fixtures",
+    "testedRevision": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713 + uncommitted working tree",
+    "verifiedOn": "2026-12-27",
+    "testedCommit": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713"
   },
   {
     "id": "ADM-11",
-    "source": "ADMIN_AND_MODERATION.md",
+    "source": "docs/architecture/ADMIN_AND_MODERATION.md",
     "requirement": "Valid reviewed retained-claim completion or documented safe non-fulfillment; required payment/handoff facts preserved",
-    "status": "NOT_STARTED",
-    "tests": [],
-    "evidence": []
+    "status": "PASS",
+    "tests": [
+      "tests/integration/admin-contracts.test.js::valid reviewed retained-claim completion and concurrent moderation races preserve one decision",
+      "tests/integration/admin-lifecycle.test.js::admin moderation, suspension, restoration, audit and guarded order review lifecycle",
+      "tests/integration/admin-lifecycle.test.js::test-payment failure retry, dismissal, mismatch, conflicting captures and unmatched webhook review"
+    ],
+    "evidence": [
+      "Reviewed retained-claim order with recorded offline and both handoff facts resolves COMPLETE_ORDER to COMPLETED, preserves paymentStatus and timestamps/snapshot, marks listing SOLD, writes COMPLETE_ORDER audit, REVIEW_RESOLVED event and NOTICE, and rejects repeat decision 409; safe non-fulfilment via CANCEL_ORDER for removed/suspended/mismatch claims releases the claim while preserving removed listing state and releases listing for an eligible buyer; invalid decision and stale expectedVersion return 409."
+    ],
+    "environment": "Local Windows, Node 26.15.1 (engines reserve 24.18.x), MongoDB Memory ReplSet 8.0.16 fixtures",
+    "testedCommit": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713",
+    "testedRevision": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713 + uncommitted working tree",
+    "verifiedOn": "2026-12-27"
   },
   {
     "id": "ADM-12",
-    "source": "ADMIN_AND_MODERATION.md",
+    "source": "docs/architecture/ADMIN_AND_MODERATION.md",
     "requirement": "Unmatched verified webhook review and durable retry; no arbitrary order mapping or fake new order",
-    "status": "NOT_STARTED",
-    "tests": [],
-    "evidence": []
+    "status": "PASS",
+    "tests": [
+      "tests/integration/admin-lifecycle.test.js::test-payment failure retry, dismissal, mismatch, conflicting captures and unmatched webhook review"
+    ],
+    "evidence": [
+      "Unmatched signed webhook is stored 202, conflicting event-key bytes 409 EVENT_CONFLICT, bad signature 400; after retry schedule it exhausts to REVIEW_REQUIRED without creating orders; admin lists/details payment events and requeues reconcile 202 to RETRYABLE; non-admin reconcile 403; order count remains unchanged."
+    ],
+    "environment": "Local Windows, Node 26.15.1 (engines reserve 24.18.x), MongoDB Memory ReplSet 8.0.16 fixtures",
+    "testedCommit": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713",
+    "testedRevision": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713 + uncommitted working tree",
+    "verifiedOn": "2026-12-27"
   },
   {
     "id": "ADM-13",
-    "source": "ADMIN_AND_MODERATION.md",
+    "source": "docs/architecture/ADMIN_AND_MODERATION.md",
     "requirement": "Fixture-backed analytics with timezone/date/empty buckets and varying statuses; exact counts, simulated totals clearly separated",
-    "status": "NOT_STARTED",
-    "tests": [],
-    "evidence": []
+    "status": "PASS",
+    "tests": [
+      "tests/integration/admin-contracts.test.js::admin dashboard analytics timezone windows, empty ranges and transaction totals",
+      "tests/integration/commerce.test.js::moderation, discovery, protected photo, concurrent reservations and offline handoff"
+    ],
+    "evidence": [
+      "Fixture analytics returns mode TEST and INR, exact accepted count/amount, failed-attempt count, review count, offline acknowledged count and daily new/completed order buckets; Asia/Kolkata assigns a 20:00Z order to next local day while UTC assigns same UTC day; empty historical range returns zero period counts and zero buckets; invalid timezone/inverted/overlong ranges and unknown query fields return 422; commerce checks accepted test amount 24000 separated from offline acknowledged count 1."
+    ],
+    "environment": "Local Windows, Node 26.15.1 (engines reserve 24.18.x), MongoDB Memory ReplSet 8.0.16 fixtures",
+    "testedRevision": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713 + uncommitted working tree",
+    "verifiedOn": "2026-12-27",
+    "testedCommit": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713"
   },
   {
     "id": "ADM-14",
-    "source": "ADMIN_AND_MODERATION.md",
+    "source": "docs/architecture/ADMIN_AND_MODERATION.md",
     "requirement": "Duplicate admin submit, transaction failure, delivery retry; one valid decision, atomic audit, deduped notifications",
-    "status": "NOT_STARTED",
-    "tests": [],
-    "evidence": []
+    "status": "IN_PROGRESS",
+    "tests": [
+      "tests/integration/admin-contracts.test.js::report lifecycle, evidence authorization, idempotent admin decisions and admin session revocation",
+      "tests/integration/admin-lifecycle.test.js::admin moderation, suspension, restoration, audit and guarded order review lifecycle",
+      "tests/integration/email-delivery.test.js::outbox email delivery uses dynamic recipients, retries transient SMTP errors and dead-letters exhausted attempts"
+    ],
+    "evidence": [
+      "Duplicate admin claim/dismiss/suspend keys replay 200 with one audit/decision; concurrent decisions produce one 200/one 409, one audit and one REPORT_DECISION notice; email outbox retries transient SMTP failure and dead-letters after exhausted attempts with unique delivery. Not yet verified: injected transaction failure during an admin decision proving atomic audit/outbox rollback, and admin-specific delivery retry assertions beyond generic email outbox."
+    ],
+    "environment": "Local Windows, Node 26.15.1 (engines reserve 24.18.x), MongoDB Memory ReplSet 8.0.16 fixtures",
+    "testedCommit": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713",
+    "testedRevision": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713 + uncommitted working tree",
+    "verifiedOn": "2026-12-27"
   },
   {
     "id": "ADM-15",
-    "source": "ADMIN_AND_MODERATION.md",
+    "source": "docs/architecture/ADMIN_AND_MODERATION.md",
     "requirement": "Unauthorized report evidence/media/audit access denied; no private body/secrets in normal projections, no edit/delete logs",
-    "status": "NOT_STARTED",
-    "tests": [],
-    "evidence": []
+    "status": "PASS",
+    "tests": [
+      "tests/integration/admin-contracts.test.js::report lifecycle, evidence authorization, idempotent admin decisions and admin session revocation",
+      "tests/integration/admin-lifecycle.test.js::admin moderation, suspension, restoration, audit and guarded order review lifecycle",
+      "tests/integration/security-contracts.test.js::email normalization, challenge lifecycle, JWT validation, CSRF/cookie flags and profile strictness",
+      "tests/integration/commerce.test.js::moderation, discovery, protected photo, concurrent reservations and offline handoff"
+    ],
+    "evidence": [
+      "Report evidence media requires admin (guest 401, buyer/seller 403, admin 200); reporter projection omits reporterId/evidenceImages/assignedAdminId and internal resolutionNotes; audit logs require admin (401/403), PATCH/DELETE audit routes 404 and no edit/delete endpoints exist; logged-out admin revoked; API/outbox/log checks show no passwordHash, plaintext password, refresh token or challenge token leakage; removed message body is redacted."
+    ],
+    "environment": "Local Windows, Node 26.15.1 (engines reserve 24.18.x), MongoDB Memory ReplSet 8.0.16 fixtures",
+    "testedRevision": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713 + uncommitted working tree",
+    "verifiedOn": "2026-12-27",
+    "testedCommit": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713"
   },
   {
     "id": "API-01",
-    "source": "API_SPECIFICATION.md",
+    "source": "docs/architecture/API_SPECIFICATION.md",
     "requirement": "Register/verify/login/refresh/logout/reset with proper generic public errors, allowlisted college emails, session revocation and protected access enforcement.",
-    "status": "NOT_STARTED",
-    "tests": [],
-    "evidence": []
+    "status": "PASS",
+    "tests": [
+      "tests/integration/identity.test.js::register, verify, rotate, logout, reset and deny revoked access with real persistence",
+      "tests/integration/security-contracts.test.js::email normalization, challenge lifecycle, JWT validation, CSRF/cookie flags and profile strictness",
+      "tests/e2e/journeys.test.js::browser: verification, moderation, offline reservation and handoff on desktop and mobile"
+    ],
+    "evidence": [
+      "Register/verify/login/refresh/logout/reset and password change work with real persistence; allowlisted @tcetmumbai.in enforced and outside/deceptive domains return 422; wrong password and unknown account return identical 401 error body; duplicate pending registration returns 202 without a new challenge; refresh rotates cookie and stale replay conflicts/revokes appropriately; logout/password change/reset invalidate issued credentials; protected /me returns 401 without valid access; browser completes register, verify, login."
+    ],
+    "environment": "Local Windows, Node 26.15.1 (engines reserve 24.18.x), MongoDB Memory ReplSet 8.0.16 fixtures",
+    "testedRevision": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713 + uncommitted working tree",
+    "verifiedOn": "2026-12-27",
+    "testedCommit": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713"
   },
   {
     "id": "API-02",
-    "source": "API_SPECIFICATION.md",
-    "requirement": "Marketplace filters/sorts/cursors, invalid query rejection, contact consent, owner-only listing creation/edit/upload/submit/withdraw and admin exact-revision approval.",
-    "status": "NOT_STARTED",
-    "tests": [],
-    "evidence": []
+    "source": "docs/architecture/API_SPECIFICATION.md",
+    "requirement": "Marketplace filters/sorts/page-number pagination, invalid page/limit/query rejection, contact consent, owner-only listing creation/edit/upload/submit/withdraw and admin exact-revision approval.",
+    "status": "PASS",
+    "tests": [
+      "tests/integration/marketplace-contracts.test.js::listing validation, filters, private wishlist, contact consent and guarded offline transitions",
+      "tests/integration/media-contracts.test.js::media validation, reorder/removal, avatar replacement and retained order snapshots",
+      "tests/integration/admin-lifecycle.test.js::admin moderation, suspension, restoration, audit and guarded order review lifecycle",
+      "tests/e2e/journeys.test.js::browser: verification, moderation, offline reservation and handoff on desktop and mobile",
+      "tests/integration/commerce.test.js::moderation, discovery, protected photo, concurrent reservations and offline handoff"
+    ],
+    "evidence": [
+      "Catalog supports condition/price range/sort price_asc/price_desc/newest/oldest and page/limit pagination with meta; invalid range/sort/page/limit/unknown cursor return 422; draft/active validation rejects negative price/condition/unknown fields/invalid category/incomplete submit; owner creates/edits/uploads/submits/withdraws while buyer patch/submit/withdraw/upload return 404; wishlist/contact/pagination owner/admin scoping; admin exact-revision approve 409/200 and active edit hides listing; browser creates and uploads listing."
+    ],
+    "environment": "Local Windows, Node 26.15.1 (engines reserve 24.18.x), MongoDB Memory ReplSet 8.0.16 fixtures",
+    "testedRevision": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713 + uncommitted working tree",
+    "verifiedOn": "2026-12-27",
+    "testedCommit": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713"
   },
   {
     "id": "API-03",
-    "source": "API_SPECIFICATION.md",
+    "source": "docs/architecture/API_SPECIFICATION.md",
     "requirement": "Wishlist idempotency and privacy, unavailable content redaction, profile-only writable fields.",
-    "status": "NOT_STARTED",
-    "tests": [],
-    "evidence": []
+    "status": "PASS",
+    "tests": [
+      "tests/integration/marketplace-contracts.test.js::listing validation, filters, private wishlist, contact consent and guarded offline transitions",
+      "tests/integration/security-contracts.test.js::email normalization, challenge lifecycle, JWT validation, CSRF/cookie flags and profile strictness",
+      "tests/integration/commerce.test.js::moderation, discovery, protected photo, concurrent reservations and offline handoff"
+    ],
+    "evidence": [
+      "Wishlist PUT 201 and replay 200 create one Wish, private per user, unavailable listing shown as UNAVAILABLE with listing omitted, catalog detail 404, delete is idempotent to zero rows; profile PATCH accepts only allowlisted name/profile/contact fields and rejects role/status/emailVerifiedAt/eligibilityVersion/invalid year/contact flags/NoSQL operator payloads 422 while preserving immutable fields and omitting passwordHash/authVersion."
+    ],
+    "environment": "Local Windows, Node 26.15.1 (engines reserve 24.18.x), MongoDB Memory ReplSet 8.0.16 fixtures",
+    "testedRevision": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713 + uncommitted working tree",
+    "verifiedOn": "2026-12-27",
+    "testedCommit": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713"
   },
   {
     "id": "API-04",
-    "source": "API_SPECIFICATION.md",
+    "source": "docs/architecture/API_SPECIFICATION.md",
     "requirement": "Race reservations from two buyers; only one created claim; same idempotency key replays result; altered payload rejected; stale price/revision and self-purchase blocked.",
-    "status": "NOT_STARTED",
-    "tests": [],
-    "evidence": []
+    "status": "PASS",
+    "tests": [
+      "tests/integration/commerce.test.js::moderation, discovery, protected photo, concurrent reservations and offline handoff",
+      "tests/integration/payment-recovery.test.js::reservation races, ambiguous checkout create, safe close and late capture after reassignment",
+      "tests/integration/marketplace-contracts.test.js::listing validation, filters, private wishlist, contact consent and guarded offline transitions"
+    ],
+    "evidence": [
+      "20 parallel two-buyer reservation attempts and API race each produce one created claim and matching listing.claimOrderId with loser 409; same idempotency key replays 200, altered price 409; stale content revision 409; self-purchase 403; non-participant order access 404; sold listing blocks new order 409."
+    ],
+    "environment": "Local Windows, Node 26.15.1 (engines reserve 24.18.x), MongoDB Memory ReplSet 8.0.16 fixtures",
+    "testedRevision": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713 + uncommitted working tree",
+    "verifiedOn": "2026-12-27",
+    "testedCommit": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713"
   },
   {
     "id": "API-05",
-    "source": "API_SPECIFICATION.md",
+    "source": "docs/architecture/API_SPECIFICATION.md",
     "requirement": "Test checkout ready/processing, backend-verified success, invalid signature, provider mismatch, failed attempt, dismissal, expiry, duplicate/delayed webhook and late payment review; no live checkout.",
-    "status": "NOT_STARTED",
-    "tests": [],
-    "evidence": []
+    "status": "PASS",
+    "tests": [
+      "tests/integration/payment-contracts.test.js::concurrent checkout, delayed capture, retained claim, verify guards, mismatched evidence and distinct webhook events",
+      "tests/integration/payment-contracts.test.js::cancellation and checkout close reconciliation release only after trusted provider facts",
+      "tests/integration/admin-lifecycle.test.js::test-payment failure retry, dismissal, mismatch, conflicting captures and unmatched webhook review",
+      "tests/integration/payment-recovery.test.js::reservation races, ambiguous checkout create, safe close and late capture after reassignment",
+      "tests/integration/commerce.test.js::moderation, discovery, protected photo, concurrent reservations and offline handoff",
+      "tests/unit/payment.test.js",
+      "tests/unit/config.test.js"
+    ],
+    "evidence": [
+      "Checkout returns READY with exact paise snapshot, concurrent requests create one provider order/receipt; authorized-only verify returns 202 pending; captured matching facts confirm once; malformed/tampered/substituted verify 400 with no mutation; provider payment/order/amount/currency/refund mismatches enter REVIEW_REQUIRED without acceptance; failed attempt keeps reservation and retries same provider order; dismissal/client-failure record events only; safe cancel/close and expiry checks; transient webhook retry, duplicate/out-of-order/late payment review and unmatched webhook review; missing payment config returns 503 for checkout/webhook without breaking other APIs; payment config rejects live/incomplete settings (no live checkout)."
+    ],
+    "environment": "Local Windows, Node 26.15.1 (engines reserve 24.18.x), MongoDB Memory ReplSet 8.0.16 fixtures",
+    "testedRevision": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713 + uncommitted working tree",
+    "verifiedOn": "2026-12-27",
+    "testedCommit": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713"
   },
   {
     "id": "API-06",
-    "source": "API_SPECIFICATION.md",
+    "source": "docs/architecture/API_SPECIFICATION.md",
     "requirement": "Offline arrangement and separate party acknowledgments; both handoff confirmations required; no Razorpay calls for offline; unauthorized actor and duplicate transition blocked.",
-    "status": "NOT_STARTED",
-    "tests": [],
-    "evidence": []
+    "status": "PASS",
+    "tests": [
+      "tests/integration/marketplace-contracts.test.js::listing validation, filters, private wishlist, contact consent and guarded offline transitions",
+      "tests/integration/commerce.test.js::moderation, discovery, protected photo, concurrent reservations and offline handoff",
+      "tests/e2e/journeys.test.js::browser: verification, moderation, offline reservation and handoff on desktop and mobile"
+    ],
+    "evidence": [
+      "Offline order creates zero provider orders; unrelated actor gets 404; premature handoff 409; seller arrangement acknowledgment, buyer paid report, seller received acknowledgment and both handoff confirmations each succeed once with replays 200/conflicts 409; actorId attribution matches seller/buyer; duplicate event counts are one; final completion sets listing SOLD and clears claim; sold listing cannot be bought 409; browser offline handoff completes with COMPLETED order."
+    ],
+    "environment": "Local Windows, Node 26.15.1 (engines reserve 24.18.x), MongoDB Memory ReplSet 8.0.16 fixtures",
+    "testedRevision": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713 + uncommitted working tree",
+    "verifiedOn": "2026-12-27",
+    "testedCommit": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713"
   },
   {
     "id": "API-07",
-    "source": "API_SPECIFICATION.md",
-    "requirement": "Persistent private chat via REST and Socket.IO with history/forward cursor recovery and deduped retry; room/participant access tested.",
-    "status": "NOT_STARTED",
-    "tests": [],
-    "evidence": []
+    "source": "docs/architecture/API_SPECIFICATION.md",
+    "requirement": "Persistent private chat via REST and Socket.IO with page-based history/reconnect recovery and deduped retry; room/participant access tested.",
+    "status": "PASS",
+    "tests": [
+      "tests/integration/realtime-contracts.test.js::private chat authorization, realtime origin/session guards, reconnect catch-up and notification read states",
+      "tests/integration/commerce.test.js::moderation, discovery, protected photo, concurrent reservations and offline handoff"
+    ],
+    "evidence": [
+      "REST conversation create validates listing ownership/state, is idempotent by key, rejects changed payload 409, participant-only reads/messages/read return 404 for outsiders/admin; page-number history with page/limit/total/hasMore and rejects invalid page/cursor/after; Socket.IO origin/token guards reject untrusted/invalid/missing tokens, guessed rooms denied; participant join/send receives live message; retry dedupes one Message with changed content 409/VERSION_CONFLICT; reconnect uses lastSequence plus page history; socket read cursor works."
+    ],
+    "environment": "Local Windows, Node 26.15.1 (engines reserve 24.18.x), MongoDB Memory ReplSet 8.0.16 fixtures",
+    "testedRevision": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713 + uncommitted working tree",
+    "verifiedOn": "2026-12-27",
+    "testedCommit": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713"
   },
   {
     "id": "API-08",
-    "source": "API_SPECIFICATION.md",
+    "source": "docs/architecture/API_SPECIFICATION.md",
     "requirement": "Reports, notifications/read states, real dashboard metrics; admin moderation, suspension/restoration, audit and order reconciliation with stale-version and role checks.",
-    "status": "NOT_STARTED",
-    "tests": [],
-    "evidence": []
+    "status": "PASS",
+    "tests": [
+      "tests/integration/admin-contracts.test.js::report lifecycle, evidence authorization, idempotent admin decisions and admin session revocation",
+      "tests/integration/admin-contracts.test.js::admin dashboard analytics timezone windows, empty ranges and transaction totals",
+      "tests/integration/admin-contracts.test.js::valid reviewed retained-claim completion and concurrent moderation races preserve one decision",
+      "tests/integration/admin-lifecycle.test.js::admin moderation, suspension, restoration, audit and guarded order review lifecycle",
+      "tests/integration/admin-lifecycle.test.js::test-payment failure retry, dismissal, mismatch, conflicting captures and unmatched webhook review",
+      "tests/integration/realtime-contracts.test.js::private chat authorization, realtime origin/session guards, reconnect catch-up and notification read states",
+      "tests/integration/commerce.test.js::moderation, discovery, protected photo, concurrent reservations and offline handoff"
+    ],
+    "evidence": [
+      "Reports create/list/detail/claim/takeover/dismiss/resolve/remove-message with role, ownership, evidence, stale-version and idempotency checks; notifications list/unread/read/read-all are private, idempotent and bounded; dashboard analytics checked with timezone/date/empty buckets and TEST/offline separation; moderation reject/revise/resubmit/approve, remove listing, suspend/restore student with revocation, audit log listing and order review/reconcile guards verified with role/stale-version checks."
+    ],
+    "environment": "Local Windows, Node 26.15.1 (engines reserve 24.18.x), MongoDB Memory ReplSet 8.0.16 fixtures",
+    "testedRevision": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713 + uncommitted working tree",
+    "verifiedOn": "2026-12-27",
+    "testedCommit": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713"
   },
   {
     "id": "API-09",
-    "source": "API_SPECIFICATION.md",
+    "source": "docs/architecture/API_SPECIFICATION.md",
     "requirement": "Direct ID substitution, mass-assignment fields, expired session, malformed payload, rate limits, safe projection/error/HTTP code assertions across all route modules.",
-    "status": "NOT_STARTED",
-    "tests": [],
-    "evidence": []
+    "status": "IN_PROGRESS",
+    "tests": [
+      "tests/integration/security-contracts.test.js::email normalization, challenge lifecycle, JWT validation, CSRF/cookie flags and profile strictness",
+      "tests/integration/marketplace-contracts.test.js::listing validation, filters, private wishlist, contact consent and guarded offline transitions",
+      "tests/integration/admin-contracts.test.js::report lifecycle, evidence authorization, idempotent admin decisions and admin session revocation",
+      "tests/integration/realtime-contracts.test.js::private chat authorization, realtime origin/session guards, reconnect catch-up and notification read states",
+      "tests/integration/media-contracts.test.js::media validation, reorder/removal, avatar replacement and retained order snapshots",
+      "tests/integration/payment-contracts.test.js::concurrent checkout, delayed capture, retained claim, verify guards, mismatched evidence and distinct webhook events",
+      "tests/integration/admin-lifecycle.test.js::admin moderation, suspension, restoration, audit and guarded order review lifecycle"
+    ],
+    "evidence": [
+      "Verified direct ID substitution (404/403), mass-assignment/operator payload rejection 422, malformed payloads 400/422, expired session/socket denial, socket spam RATE_LIMITED 429-equivalent ack, login throttling 429, and safe projections/errors across exercised modules. Not yet verified: systematic HTTP 429 assertions for every rate-limited route, prototype/NoSQL edge payloads across all route modules, and full route-matrix coverage for every protected route."
+    ],
+    "environment": "Local Windows, Node 26.15.1 (engines reserve 24.18.x), MongoDB Memory ReplSet 8.0.16 fixtures",
+    "testedRevision": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713 + uncommitted working tree",
+    "verifiedOn": "2026-12-27",
+    "testedCommit": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713"
   },
   {
     "id": "API-10",
-    "source": "API_SPECIFICATION.md",
+    "source": "docs/architecture/API_SPECIFICATION.md",
     "requirement": "API response schema contract tests; ensure request IDs, pagination, stable enums/amounts, no leaked secrets or raw Mongoose documents; actual frontend handles loading/errors/processing outcomes.",
-    "status": "NOT_STARTED",
-    "tests": [],
-    "evidence": []
+    "status": "IN_PROGRESS",
+    "tests": [
+      "tests/integration/security-contracts.test.js::email normalization, challenge lifecycle, JWT validation, CSRF/cookie flags and profile strictness",
+      "tests/integration/commerce.test.js::moderation, discovery, protected photo, concurrent reservations and offline handoff",
+      "tests/integration/realtime-contracts.test.js::private chat authorization, realtime origin/session guards, reconnect catch-up and notification read states",
+      "tests/e2e/journeys.test.js::browser: verification, moderation, offline reservation and handoff on desktop and mobile",
+      "tests/integration/admin-contracts.test.js::report lifecycle, evidence authorization, idempotent admin decisions and admin session revocation"
+    ],
+    "evidence": [
+      "Envelope/status/no-store/request-id/security headers, bounded pagination meta, stable status/payment enums and amountMinor, secret/passwordHash redaction and raw document omission are asserted in exercised APIs; browser exercises loading/error/read and moderation states. Not yet verified: shared schema contract validation across every route module, and browser checkout/processing/error states for online test payments."
+    ],
+    "environment": "Local Windows, Node 26.15.1 (engines reserve 24.18.x), MongoDB Memory ReplSet 8.0.16 fixtures",
+    "testedRevision": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713 + uncommitted working tree",
+    "verifiedOn": "2026-12-27",
+    "testedCommit": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713"
   },
   {
     "id": "SEC-01",
-    "source": "AUTHENTICATION_AND_SECURITY.md",
+    "source": "docs/architecture/AUTHENTICATION_AND_SECURITY.md",
     "requirement": "Foreign, deceptive suffix and unapproved-domain emails rejected; duplicate canonical identity blocked; pending/external/suspended user cannot enter marketplace; no public admin creation.",
-    "status": "NOT_STARTED",
-    "tests": [],
-    "evidence": []
+    "status": "PASS",
+    "tests": [
+      "tests/integration/security-contracts.test.js::email normalization, challenge lifecycle, JWT validation, CSRF/cookie flags and profile strictness",
+      "tests/integration/identity.test.js::register, verify, rotate, logout, reset and deny revoked access with real persistence",
+      "tests/integration/admin-lifecycle.test.js::admin moderation, suspension, restoration, audit and guarded order review lifecycle",
+      "tests/integration/marketplace-contracts.test.js::listing validation, filters, private wishlist, contact consent and guarded offline transitions"
+    ],
+    "evidence": [
+      "Deceptive suffix/subdomain/evil-prefix and outside domains return 422 INVALID_COLLEGE_EMAIL; case/whitespace normalized to single canonical user and duplicate pending registration adds no new challenge; pending login 403; suspended login 403/refresh 401; role/status/verification self-assignment rejected 422; no public admin creation path."
+    ],
+    "environment": "Local Windows, Node 26.15.1 (engines reserve 24.18.x), MongoDB Memory ReplSet 8.0.16 fixtures",
+    "testedRevision": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713 + uncommitted working tree",
+    "verifiedOn": "2026-12-27",
+    "testedCommit": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713"
   },
   {
     "id": "SEC-02",
-    "source": "AUTHENTICATION_AND_SECURITY.md",
+    "source": "docs/architecture/AUTHENTICATION_AND_SECURITY.md",
     "requirement": "Verification single-use, purpose-bound and expiry checked even before TTL cleanup; resend supersedes; GET does not consume; unsolicited pending account cannot activate using link only; reset+new verification works.",
-    "status": "NOT_STARTED",
-    "tests": [],
-    "evidence": []
+    "status": "PASS",
+    "tests": [
+      "tests/integration/security-contracts.test.js::email normalization, challenge lifecycle, JWT validation, CSRF/cookie flags and profile strictness",
+      "tests/integration/identity.test.js::register, verify, rotate, logout, reset and deny revoked access with real persistence",
+      "tests/e2e/journeys.test.js::browser: verification, moderation, offline reservation and handoff on desktop and mobile"
+    ],
+    "evidence": [
+      "GET verify-email is 404 and does not consume; resend supersedes old verify token (422) while new token works; verify token rejected on reset (purpose-bound) 422; token single-use (second verify 422); expired token rejected 422 even before TTL cleanup; pending account reset keeps PENDING_VERIFICATION, rejects old password verification 422, accepts new password verification and activates; browser follows email link and verifies with original password."
+    ],
+    "environment": "Local Windows, Node 26.15.1 (engines reserve 24.18.x), MongoDB Memory ReplSet 8.0.16 fixtures",
+    "testedRevision": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713 + uncommitted working tree",
+    "verifiedOn": "2026-12-27",
+    "testedCommit": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713"
   },
   {
     "id": "SEC-03",
-    "source": "AUTHENTICATION_AND_SECURITY.md",
+    "source": "docs/architecture/AUTHENTICATION_AND_SECURITY.md",
     "requirement": "Bcrypt hash and salt in DB only; longer-than-allowed byte input rejected; generic credential failures; blocked common passwords and throttling; no secret in logs, responses or mail metadata.",
-    "status": "NOT_STARTED",
-    "tests": [],
-    "evidence": []
+    "status": "PASS",
+    "tests": [
+      "tests/integration/security-contracts.test.js::email normalization, challenge lifecycle, JWT validation, CSRF/cookie flags and profile strictness",
+      "tests/unit/password.test.js",
+      "tests/unit/email.test.js",
+      "tests/integration/identity.test.js::register, verify, rotate, logout, reset and deny revoked access with real persistence"
+    ],
+    "evidence": [
+      "Stored passwordHash is bcrypt with salt and not plaintext; >72-byte password rejected 422; weak/common passwords rejected; wrong-password and unknown-account login return identical 401 INVALID_CREDENTIALS body; repeated login attempts hit 429 RATE_LIMITED; responses omit password/passwordHash; challenge/outbox/email templates contain no plaintext token/password/secret and reject unsafe URLs/mail injection."
+    ],
+    "environment": "Local Windows, Node 26.15.1 (engines reserve 24.18.x), MongoDB Memory ReplSet 8.0.16 fixtures",
+    "testedRevision": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713 + uncommitted working tree",
+    "verifiedOn": "2026-12-27",
+    "testedCommit": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713"
   },
   {
     "id": "SEC-04",
-    "source": "AUTHENTICATION_AND_SECURITY.md",
+    "source": "docs/architecture/AUTHENTICATION_AND_SECURITY.md",
     "requirement": "Correct JWT accepted; forged signature, wrong alg/issuer/audience/type, expired token, malformed required claims and refresh-as-access rejected; stale user/session/version denied.",
-    "status": "NOT_STARTED",
-    "tests": [],
-    "evidence": []
+    "status": "PASS",
+    "tests": [
+      "tests/integration/security-contracts.test.js::email normalization, challenge lifecycle, JWT validation, CSRF/cookie flags and profile strictness",
+      "tests/integration/identity.test.js::register, verify, rotate, logout, reset and deny revoked access with real persistence"
+    ],
+    "evidence": [
+      "Valid access JWT accepted; tampered signature, wrong secret, wrong issuer/audience, refresh token use, expired, wrong authVersion, unknown sid, missing jti/sid, wrong typ and alg none all return 401; refresh cookie value rejected as bearer access; revoked/expired sessions denied."
+    ],
+    "environment": "Local Windows, Node 26.15.1 (engines reserve 24.18.x), MongoDB Memory ReplSet 8.0.16 fixtures",
+    "testedRevision": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713 + uncommitted working tree",
+    "verifiedOn": "2026-12-27",
+    "testedCommit": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713"
   },
   {
     "id": "SEC-05",
-    "source": "AUTHENTICATION_AND_SECURITY.md",
+    "source": "docs/architecture/AUTHENTICATION_AND_SECURITY.md",
     "requirement": "Rotation replaces digest, previous-token race yields bounded 409, genuine stale replay revokes session, forged token does not revoke arbitrary sid; refresh response lost requires safe recovery.",
-    "status": "NOT_STARTED",
-    "tests": [],
-    "evidence": []
+    "status": "IN_PROGRESS",
+    "tests": [
+      "tests/integration/security-contracts.test.js::email normalization, challenge lifecycle, JWT validation, CSRF/cookie flags and profile strictness",
+      "tests/integration/identity.test.js::register, verify, rotate, logout, reset and deny revoked access with real persistence"
+    ],
+    "evidence": [
+      "Rotation replaces refresh digest (rotated cookie works), immediate previous-token replay returns bounded 409 REFRESH_CONFLICT while rotated session stays valid, stale replay outside the race window returns 401 and revokes the rotated token, forged token 401 does not revoke a valid session. Not yet verified: browser refresh-response-loss retry/recovery flow against the real client."
+    ],
+    "environment": "Local Windows, Node 26.15.1 (engines reserve 24.18.x), MongoDB Memory ReplSet 8.0.16 fixtures",
+    "testedRevision": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713 + uncommitted working tree",
+    "verifiedOn": "2026-12-27",
+    "testedCommit": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713"
   },
   {
     "id": "SEC-06",
-    "source": "AUTHENTICATION_AND_SECURITY.md",
+    "source": "docs/architecture/AUTHENTICATION_AND_SECURITY.md",
     "requirement": "Logout/password change/reset/suspension invalidate already issued access credentials and open sockets; restored account does not revive revoked sessions.",
-    "status": "NOT_STARTED",
-    "tests": [],
-    "evidence": []
+    "status": "IN_PROGRESS",
+    "tests": [
+      "tests/integration/security-contracts.test.js::email normalization, challenge lifecycle, JWT validation, CSRF/cookie flags and profile strictness",
+      "tests/integration/identity.test.js::register, verify, rotate, logout, reset and deny revoked access with real persistence",
+      "tests/integration/realtime-contracts.test.js::private chat authorization, realtime origin/session guards, reconnect catch-up and notification read states",
+      "tests/integration/admin-lifecycle.test.js::admin moderation, suspension, restoration, audit and guarded order review lifecycle",
+      "tests/integration/email-delivery.test.js::outbox email delivery uses dynamic recipients, retries transient SMTP errors and dead-letters exhausted attempts"
+    ],
+    "evidence": [
+      "Logout invalidates access and disconnects live socket; password change revokes existing access/refresh and old password; password reset revokes previously issued access; suspension revokes access/refresh/login and disconnects socket; restore does not revive old access/refresh sessions. Not yet verified: live socket disconnect assertions specifically for password-change and password-reset revocation (REST revocation is tested)."
+    ],
+    "environment": "Local Windows, Node 26.15.1 (engines reserve 24.18.x), MongoDB Memory ReplSet 8.0.16 fixtures",
+    "testedRevision": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713 + uncommitted working tree",
+    "verifiedOn": "2026-12-27",
+    "testedCommit": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713"
   },
   {
     "id": "SEC-07",
-    "source": "AUTHENTICATION_AND_SECURITY.md",
+    "source": "docs/architecture/AUTHENTICATION_AND_SECURITY.md",
     "requirement": "Cookie flags/path/origin/header validated; malicious-origin refresh/login/logout and CORS misuse rejected; frontend stores no raw token in persistent web storage; safe retry after refresh.",
-    "status": "NOT_STARTED",
-    "tests": [],
-    "evidence": []
+    "status": "IN_PROGRESS",
+    "tests": [
+      "tests/integration/security-contracts.test.js::email normalization, challenge lifecycle, JWT validation, CSRF/cookie flags and profile strictness",
+      "tests/e2e/journeys.test.js::browser: verification, moderation, offline reservation and handoff on desktop and mobile",
+      "tests/integration/identity.test.js::register, verify, rotate, logout, reset and deny revoked access with real persistence",
+      "tests/integration/identity.test.js::register, verify, rotate, logout, reset and deny revoked access with real persistence",
+      "tests/integration/commerce.test.js::moderation, discovery, protected photo, concurrent reservations and offline handoff"
+    ],
+    "evidence": [
+      "Cookie HttpOnly/SameSite=Strict/Path=/api/v1/auth, Secure absent on local HTTP, Cache-Control no-store, X-Request-Id and nosniff headers; no Access-Control-Allow-Origin on auth response; missing/invalid CSRF header or untrusted Origin rejects login/refresh/logout 403; CORS misuse rejected; browser login leaves localStorage/sessionStorage empty. Not yet verified: browser token-refresh retry path after refresh conflict/expiry and staged Secure/HTTPS cookie behavior."
+    ],
+    "environment": "Local Windows, Node 26.15.1 (engines reserve 24.18.x), MongoDB Memory ReplSet 8.0.16 fixtures",
+    "testedRevision": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713 + uncommitted working tree",
+    "verifiedOn": "2026-12-27",
+    "testedCommit": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713"
   },
   {
     "id": "SEC-08",
-    "source": "AUTHENTICATION_AND_SECURITY.md",
+    "source": "docs/architecture/AUTHENTICATION_AND_SECURITY.md",
     "requirement": "Cross-account order/wishlist/listing/messages/report/notification IDs blocked; ownership/role/mass-assignment/NoSQL input attempts rejected; admin report evidence minimal.",
-    "status": "NOT_STARTED",
-    "tests": [],
-    "evidence": []
+    "status": "PASS",
+    "tests": [
+      "tests/integration/security-contracts.test.js::email normalization, challenge lifecycle, JWT validation, CSRF/cookie flags and profile strictness",
+      "tests/integration/marketplace-contracts.test.js::listing validation, filters, private wishlist, contact consent and guarded offline transitions",
+      "tests/integration/realtime-contracts.test.js::private chat authorization, realtime origin/session guards, reconnect catch-up and notification read states",
+      "tests/integration/admin-contracts.test.js::report lifecycle, evidence authorization, idempotent admin decisions and admin session revocation",
+      "tests/integration/commerce.test.js::moderation, discovery, protected photo, concurrent reservations and offline handoff",
+      "tests/integration/payment-contracts.test.js::cancellation and checkout close reconciliation release only after trusted provider facts"
+    ],
+    "evidence": [
+      "Cross-account order/wishlist/conversation/message/read/report/notification access returns 404/empty with no data leak; role escalation/mass-assignment/operator/object payloads rejected 422; listing owner-only operations denied; admin report evidence requires admin and reporter projection is minimal; unknown fields rejected by strict validators."
+    ],
+    "environment": "Local Windows, Node 26.15.1 (engines reserve 24.18.x), MongoDB Memory ReplSet 8.0.16 fixtures",
+    "testedRevision": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713 + uncommitted working tree",
+    "verifiedOn": "2026-12-27",
+    "testedCommit": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713"
   },
   {
     "id": "SEC-09",
-    "source": "AUTHENTICATION_AND_SECURITY.md",
+    "source": "docs/architecture/AUTHENTICATION_AND_SECURITY.md",
     "requirement": "Stale moderation revision, competing reservation, duplicate handoff/checkout and suspension race maintain atomic listing/order/payment invariants; audit/outbox written once.",
-    "status": "NOT_STARTED",
-    "tests": [],
-    "evidence": []
+    "status": "IN_PROGRESS",
+    "tests": [
+      "tests/integration/admin-contracts.test.js::valid reviewed retained-claim completion and concurrent moderation races preserve one decision",
+      "tests/integration/payment-recovery.test.js::reservation races, ambiguous checkout create, safe close and late capture after reassignment",
+      "tests/integration/commerce.test.js::moderation, discovery, protected photo, concurrent reservations and offline handoff",
+      "tests/integration/payment-contracts.test.js::concurrent checkout, delayed capture, retained claim, verify guards, mismatched evidence and distinct webhook events",
+      "tests/integration/payment-contracts.test.js::cancellation and checkout close reconciliation release only after trusted provider facts",
+      "tests/integration/media-recovery.test.js::lost upload response recovers once; stale attachment is cleaned without deleting referenced media",
+      "tests/integration/admin-lifecycle.test.js::admin moderation, suspension, restoration, audit and guarded order review lifecycle"
+    ],
+    "evidence": [
+      "Stale/concurrent moderation approve-vs-edit, approve-vs-withdraw and dual-reviewer races yield single winner and one audit; 20 parallel reservations produce one claim; duplicate offline/checkout/handoff actions guarded with one event; captured-during-close preserves claim; suspension blocks new orders and routes held claims to review. Not yet verified: direct concurrent suspension-vs-reservation race (suspension is exercised after reservation) and audit/outbox atomicity under injected transaction failure."
+    ],
+    "environment": "Local Windows, Node 26.15.1 (engines reserve 24.18.x), MongoDB Memory ReplSet 8.0.16 fixtures",
+    "testedRevision": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713 + uncommitted working tree",
+    "verifiedOn": "2026-12-27",
+    "testedCommit": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713"
   },
   {
     "id": "SEC-10",
-    "source": "AUTHENTICATION_AND_SECURITY.md",
+    "source": "docs/architecture/AUTHENTICATION_AND_SECURITY.md",
     "requirement": "Invalid file types, forged content type, oversized/huge decoded image, arbitrary publicId and unauthorized upload/download denied; image metadata sanitized; no public access via unsigned media URL.",
-    "status": "NOT_STARTED",
-    "tests": [],
-    "evidence": []
+    "status": "PASS",
+    "tests": [
+      "tests/integration/media-contracts.test.js::media validation, reorder/removal, avatar replacement and retained order snapshots",
+      "tests/integration/media-recovery.test.js::lost upload response recovers once; stale attachment is cleaned without deleting referenced media",
+      "tests/unit/storage.test.js",
+      "tests/integration/commerce.test.js::moderation, discovery, protected photo, concurrent reservations and offline handoff"
+    ],
+    "evidence": [
+      "Forged/unsupported/mismatched MIME-SVG/oversized/4097-wide/4001x4001 images rejected 422 before storage; unauthorized/missing-key/buyer upload denied 401/404/422; arbitrary media refs 404; images normalized to WebP with stored format/width/height/secureUrl; protected listing/avatar/order media denies guest 401 and unrelated user 404; catalog media only approved public; Supabase adapter uses private product-images bucket, service key separated and rejects path traversal/empty reads; no unsigned public bucket URL exposed."
+    ],
+    "environment": "Local Windows, Node 26.15.1 (engines reserve 24.18.x), MongoDB Memory ReplSet 8.0.16 fixtures",
+    "testedRevision": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713 + uncommitted working tree",
+    "verifiedOn": "2026-12-27",
+    "testedCommit": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713"
   },
   {
     "id": "SEC-11",
-    "source": "AUTHENTICATION_AND_SECURITY.md",
+    "source": "docs/architecture/AUTHENTICATION_AND_SECURITY.md",
     "requirement": "Untrusted socket Origin/session/room blocked; expiry/revocation disconnects; private realtime history/delivery protected; spam limits and reconnect recovery work.",
-    "status": "NOT_STARTED",
-    "tests": [],
-    "evidence": []
+    "status": "PASS",
+    "tests": [
+      "tests/integration/realtime-contracts.test.js::private chat authorization, realtime origin/session guards, reconnect catch-up and notification read states",
+      "tests/integration/commerce.test.js::moderation, discovery, protected photo, concurrent reservations and offline handoff"
+    ],
+    "evidence": [
+      "Socket connection rejects untrusted Origin, invalid token and missing token; non-participant join/send/read denied NOT_FOUND; private REST reads 404 outsiders; live message and notification delivered only through authorized outbox/gateway; 61st action returns RATE_LIMITED; logout and session-expiry disconnect active sockets; reconnect recovers missed messages via lastSequence/page history; notification read endpoints are private/idempotent."
+    ],
+    "environment": "Local Windows, Node 26.15.1 (engines reserve 24.18.x), MongoDB Memory ReplSet 8.0.16 fixtures",
+    "testedRevision": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713 + uncommitted working tree",
+    "verifiedOn": "2026-12-27",
+    "testedCommit": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713"
   },
   {
     "id": "SEC-12",
-    "source": "AUTHENTICATION_AND_SECURITY.md",
+    "source": "docs/architecture/AUTHENTICATION_AND_SECURITY.md",
     "requirement": "Invalid provider signature/amount/order/currency and replayed/late events cannot falsely confirm; verified event durable and idempotent; no live credentials/charges/payouts enabled.",
-    "status": "NOT_STARTED",
-    "tests": [],
-    "evidence": []
+    "status": "PASS",
+    "tests": [
+      "tests/integration/payment-contracts.test.js::concurrent checkout, delayed capture, retained claim, verify guards, mismatched evidence and distinct webhook events",
+      "tests/integration/admin-lifecycle.test.js::test-payment failure retry, dismissal, mismatch, conflicting captures and unmatched webhook review",
+      "tests/integration/payment-recovery.test.js::reservation races, ambiguous checkout create, safe close and late capture after reassignment",
+      "tests/unit/payment.test.js",
+      "tests/unit/config.test.js"
+    ],
+    "evidence": [
+      "Invalid raw webhook signature 400; tampered raw bytes fail; verify invalid signature/substituted provider order 400 no mutation; mismatched amount/currency/refund/wrong order/payment ID never accepted and enters review; duplicate/distinct event processing idempotent with no extra events/notices; late capture never steals reassigned claim; payment config rejects LIVE/missing/mixed/unbounded settings and missing config disables checkout/webhook 503; no live keys or charges enabled."
+    ],
+    "environment": "Local Windows, Node 26.15.1 (engines reserve 24.18.x), MongoDB Memory ReplSet 8.0.16 fixtures",
+    "testedRevision": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713 + uncommitted working tree",
+    "verifiedOn": "2026-12-27",
+    "testedCommit": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713"
   },
   {
     "id": "SEC-13",
-    "source": "AUTHENTICATION_AND_SECURITY.md",
+    "source": "docs/architecture/AUTHENTICATION_AND_SECURITY.md",
     "requirement": "Real frontend tests render hostile listing/chat text inert; safe external links/CSP and test checkout function; private/no-store responses and redaction checked.",
     "status": "NOT_STARTED",
     "tests": [],
-    "evidence": []
+    "evidence": [
+      "Not started: no browser test renders hostile listing/chat/report text inert, checks CSP/safe external links, or exercises the test-checkout UI; API-level no-store/redaction assertions exist separately but do not substitute for real frontend tests."
+    ],
+    "environment": "Local Windows, Node 26.15.1 (engines reserve 24.18.x), MongoDB Memory ReplSet 8.0.16 fixtures",
+    "testedCommit": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713",
+    "testedRevision": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713 + uncommitted working tree",
+    "verifiedOn": "2026-12-27"
   },
   {
     "id": "SEC-14",
-    "source": "AUTHENTICATION_AND_SECURITY.md",
+    "source": "docs/architecture/AUTHENTICATION_AND_SECURITY.md",
     "requirement": "Deployment startup validates HTTPS/allowed origins/secrets/indexes; environment isolation, dependency/secret scans, backup restore and incident response verified; admin deployment access gate reviewed.",
-    "status": "NOT_STARTED",
-    "tests": [],
-    "evidence": []
+    "status": "IN_PROGRESS",
+    "tests": [
+      "tests/unit/config.test.js",
+      "tests/unit/payment.test.js",
+      "tests/unit/storage.test.js",
+      "tests/unit/email.test.js",
+      "tests/integration/foundation.test.js::replica set migrations, rollback, outbox claim and API health"
+    ],
+    "evidence": [
+      "Config units reject unsafe origins/HTTPS rules, malformed storage/SMTP/payment settings and mixed secrets; foundation verifies replica-set indexes/seeds/readiness locally. Not yet verified: deployed HTTPS/origin/secret/index validation, environment isolation, dependency/secret scans, backup restore, incident response and admin deployment access gate (DEP-02/04/06/08/10/11)."
+    ],
+    "environment": "Local Windows, Node 26.15.1 (engines reserve 24.18.x), MongoDB Memory ReplSet 8.0.16 fixtures",
+    "testedRevision": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713 + uncommitted working tree",
+    "verifiedOn": "2026-12-27",
+    "testedCommit": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713"
   },
   {
     "id": "DB-01",
-    "source": "DATABASE_DESIGN.md",
+    "source": "docs/architecture/DATABASE_DESIGN.md",
     "requirement": "Duplicate normalized emails are rejected; student/admin enums strict; verification/reset challenges expire and consume once; revoked sessions denied regardless of TTL timing.",
-    "status": "NOT_STARTED",
-    "tests": [],
-    "evidence": []
+    "status": "PASS",
+    "tests": [
+      "tests/integration/security-contracts.test.js::email normalization, challenge lifecycle, JWT validation, CSRF/cookie flags and profile strictness",
+      "tests/integration/identity.test.js::register, verify, rotate, logout, reset and deny revoked access with real persistence",
+      "tests/integration/admin-lifecycle.test.js::admin moderation, suspension, restoration, audit and guarded order review lifecycle"
+    ],
+    "evidence": [
+      "Normalized duplicate registration keeps one user and one challenge set; strict validators reject role/status/verification assignment; verification/reset challenges are purpose-bound, expire before TTL cleanup and consume once with resend superseding; revoked/expired/password-changed/reset/suspended sessions are denied on access/refresh regardless of token TTL."
+    ],
+    "environment": "Local Windows, Node 26.15.1 (engines reserve 24.18.x), MongoDB Memory ReplSet 8.0.16 fixtures",
+    "testedRevision": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713 + uncommitted working tree",
+    "verifiedOn": "2026-12-27",
+    "testedCommit": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713"
   },
   {
     "id": "DB-02",
-    "source": "DATABASE_DESIGN.md",
+    "source": "docs/architecture/DATABASE_DESIGN.md",
     "requirement": "Draft validation differs from publication; invalid categories, price/condition/images rejected; moderation approval tied to exact revision; material edit removes visibility.",
-    "status": "NOT_STARTED",
-    "tests": [],
-    "evidence": []
+    "status": "PASS",
+    "tests": [
+      "tests/integration/marketplace-contracts.test.js::listing validation, filters, private wishlist, contact consent and guarded offline transitions",
+      "tests/integration/media-contracts.test.js::media validation, reorder/removal, avatar replacement and retained order snapshots",
+      "tests/integration/admin-lifecycle.test.js::admin moderation, suspension, restoration, audit and guarded order review lifecycle",
+      "tests/integration/admin-contracts.test.js::valid reviewed retained-claim completion and concurrent moderation races preserve one decision"
+    ],
+    "evidence": [
+      "Draft creation accepts incomplete draft 201 while publication requires complete fields 422; negative price, invalid condition, unknown fields, invalid category, forged/oversized media rejected; moderation approve tied to exact expectedVersion/contentRevision with stale 409; active material edit moves status PENDING_REVIEW and hides from public catalog/detail; rejected/withdrawn immutable state guards."
+    ],
+    "environment": "Local Windows, Node 26.15.1 (engines reserve 24.18.x), MongoDB Memory ReplSet 8.0.16 fixtures",
+    "testedRevision": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713 + uncommitted working tree",
+    "verifiedOn": "2026-12-27",
+    "testedCommit": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713"
   },
   {
     "id": "DB-03",
-    "source": "DATABASE_DESIGN.md",
+    "source": "docs/architecture/DATABASE_DESIGN.md",
     "requirement": "Wishlist pair, conversation pair and message retry IDs enforce uniqueness and correct scope; inaccessible data never leaks through lookups.",
-    "status": "NOT_STARTED",
-    "tests": [],
-    "evidence": []
+    "status": "PASS",
+    "tests": [
+      "tests/integration/marketplace-contracts.test.js::listing validation, filters, private wishlist, contact consent and guarded offline transitions",
+      "tests/integration/realtime-contracts.test.js::private chat authorization, realtime origin/session guards, reconnect catch-up and notification read states",
+      "tests/integration/commerce.test.js::moderation, discovery, protected photo, concurrent reservations and offline handoff",
+      "tests/integration/admin-contracts.test.js::report lifecycle, evidence authorization, idempotent admin decisions and admin session revocation"
+    ],
+    "evidence": [
+      "Wishlist unique pair enforced (replay no duplicate, delete zero rows); conversation listing/participant pair unique with idempotent create and changed payload 409; message conversation/sender/clientMessageId unique with REST/Socket retry one row and changed content 409/VERSION_CONFLICT; inaccessible conversation/report/order/notification IDs return 404 with no existence or content leak; critical unique/TTL indexes migrated in foundation."
+    ],
+    "environment": "Local Windows, Node 26.15.1 (engines reserve 24.18.x), MongoDB Memory ReplSet 8.0.16 fixtures",
+    "testedRevision": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713 + uncommitted working tree",
+    "verifiedOn": "2026-12-27",
+    "testedCommit": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713"
   },
   {
     "id": "DB-04",
-    "source": "DATABASE_DESIGN.md",
+    "source": "docs/architecture/DATABASE_DESIGN.md",
     "requirement": "Parallel reserve attempts across distinct buyers yield one claim, one active order, and matching listing pointer; idempotent replay returns original result, altered digest conflicts.",
-    "status": "NOT_STARTED",
-    "tests": [],
-    "evidence": []
+    "status": "PASS",
+    "tests": [
+      "tests/integration/payment-recovery.test.js::reservation races, ambiguous checkout create, safe close and late capture after reassignment",
+      "tests/integration/commerce.test.js::moderation, discovery, protected photo, concurrent reservations and offline handoff"
+    ],
+    "evidence": [
+      "20 parallel reservation races across distinct buyers yield one fulfilled claim, one holdsClaim order and matching listing claimOrderId; API race returns 201/409; same idempotency key replays original result 200; altered digest/price 409; no duplicate order/event."
+    ],
+    "environment": "Local Windows, Node 26.15.1 (engines reserve 24.18.x), MongoDB Memory ReplSet 8.0.16 fixtures",
+    "testedRevision": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713 + uncommitted working tree",
+    "verifiedOn": "2026-12-27",
+    "testedCommit": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713"
   },
   {
     "id": "DB-05",
-    "source": "DATABASE_DESIGN.md",
+    "source": "docs/architecture/DATABASE_DESIGN.md",
     "requirement": "Inject transaction failure after each write: no orphan order, listing claim, event, accepted payment or inconsistent state survives rollback. Test lost success response, commit retry and worker restart.",
-    "status": "NOT_STARTED",
-    "tests": [],
-    "evidence": []
+    "status": "IN_PROGRESS",
+    "tests": [
+      "tests/integration/foundation.test.js::replica set migrations, rollback, outbox claim and API health",
+      "tests/integration/media-recovery.test.js::lost upload response recovers once; stale attachment is cleaned without deleting referenced media",
+      "tests/integration/payment-recovery.test.js::reservation races, ambiguous checkout create, safe close and late capture after reassignment",
+      "tests/integration/email-delivery.test.js::outbox email delivery uses dynamic recipients, retries transient SMTP errors and dead-letters exhausted attempts"
+    ],
+    "evidence": [
+      "Foundation transaction rollback leaves no Outbox row; lost media upload response recovers once and stale attachment cleans safely; ambiguous provider create persists UNCERTAIN and recovers via receipt; email retry/dead-letter once. Not yet verified: injected transaction failure after each write (listing claim, Order, event, idempotency, outbox) and commit-retry/worker-restart fault matrix."
+    ],
+    "environment": "Local Windows, Node 26.15.1 (engines reserve 24.18.x), MongoDB Memory ReplSet 8.0.16 fixtures",
+    "testedRevision": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713 + uncommitted working tree",
+    "verifiedOn": "2026-12-27",
+    "testedCommit": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713"
   },
   {
     "id": "DB-06",
-    "source": "DATABASE_DESIGN.md",
+    "source": "docs/architecture/DATABASE_DESIGN.md",
     "requirement": "Expiry worker and checkout/verification races cannot double-sell; repeated expiry safe; late success after release stored and reviewed without stealing another claim.",
-    "status": "NOT_STARTED",
-    "tests": [],
-    "evidence": []
+    "status": "IN_PROGRESS",
+    "tests": [
+      "tests/integration/payment-recovery.test.js::reservation races, ambiguous checkout create, safe close and late capture after reassignment",
+      "tests/integration/payment-contracts.test.js::concurrent checkout, delayed capture, retained claim, verify guards, mismatched evidence and distinct webhook events",
+      "tests/integration/payment-contracts.test.js::cancellation and checkout close reconciliation release only after trusted provider facts"
+    ],
+    "evidence": [
+      "Expiry waits for active checkout reconciliation, then expires and releases once; repeated expire/tick is safe; late capture after safe release and reassignment becomes REVIEW_REQUIRED with no accepted attempt and fresh buyer claim intact; cancel-before-checkout releases; close intent vs captured retains claim in review. Not yet verified: direct verification-vs-expiry race at the expiry boundary and repeated expiry under concurrent worker claims."
+    ],
+    "environment": "Local Windows, Node 26.15.1 (engines reserve 24.18.x), MongoDB Memory ReplSet 8.0.16 fixtures",
+    "testedRevision": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713 + uncommitted working tree",
+    "verifiedOn": "2026-12-27",
+    "testedCommit": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713"
   },
   {
     "id": "DB-07",
-    "source": "DATABASE_DESIGN.md",
+    "source": "docs/architecture/DATABASE_DESIGN.md",
     "requirement": "Duplicate/out-of-order webhook and checkout events deduplicate; mismatched amount/order/currency and invalid signature never confirm. Multiple verified payment attempts cannot become accepted for one order.",
-    "status": "NOT_STARTED",
-    "tests": [],
-    "evidence": []
+    "status": "PASS",
+    "tests": [
+      "tests/integration/payment-contracts.test.js::concurrent checkout, delayed capture, retained claim, verify guards, mismatched evidence and distinct webhook events",
+      "tests/integration/admin-lifecycle.test.js::test-payment failure retry, dismissal, mismatch, conflicting captures and unmatched webhook review",
+      "tests/integration/commerce.test.js::moderation, discovery, protected photo, concurrent reservations and offline handoff",
+      "tests/integration/payment-recovery.test.js::reservation races, ambiguous checkout create, safe close and late capture after reassignment"
+    ],
+    "evidence": [
+      "Duplicate webhook event creates one Inbox record and no duplicate acceptance; distinct event types for same attempt process without duplicate OrderEvent/notice; out-of-order failure then capture recovers to CONFIRMED; stale failure after capture ignored; invalid signatures 400; amount/currency/refunded/wrong order/payment ID mismatches never accepted; two verified captures and concurrent workers accept exactly one attempt with extra retained."
+    ],
+    "environment": "Local Windows, Node 26.15.1 (engines reserve 24.18.x), MongoDB Memory ReplSet 8.0.16 fixtures",
+    "testedRevision": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713 + uncommitted working tree",
+    "verifiedOn": "2026-12-27",
+    "testedCommit": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713"
   },
   {
     "id": "DB-08",
-    "source": "DATABASE_DESIGN.md",
+    "source": "docs/architecture/DATABASE_DESIGN.md",
     "requirement": "Offline acknowledgments and handoff are attributed to correct actors, confirmed once, and complete at most one sale; no provider checkout record for OFFLINE.",
-    "status": "NOT_STARTED",
-    "tests": [],
-    "evidence": []
+    "status": "PASS",
+    "tests": [
+      "tests/integration/marketplace-contracts.test.js::listing validation, filters, private wishlist, contact consent and guarded offline transitions",
+      "tests/integration/commerce.test.js::moderation, discovery, protected photo, concurrent reservations and offline handoff",
+      "tests/e2e/journeys.test.js::browser: verification, moderation, offline reservation and handoff on desktop and mobile"
+    ],
+    "evidence": [
+      "Offline arrangement, payment report, seller acknowledgment, buyer receipt and seller delivery each create one event attributed to correct buyer/seller actorId; duplicate/wrong-party transitions 409/404; one order completes at most one sale and sets listing SOLD with soldOrderId; provider creates count unchanged and zero Razorpay checkouts for OFFLINE."
+    ],
+    "environment": "Local Windows, Node 26.15.1 (engines reserve 24.18.x), MongoDB Memory ReplSet 8.0.16 fixtures",
+    "testedRevision": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713 + uncommitted working tree",
+    "verifiedOn": "2026-12-27",
+    "testedCommit": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713"
   },
   {
     "id": "DB-09",
-    "source": "DATABASE_DESIGN.md",
+    "source": "docs/architecture/DATABASE_DESIGN.md",
     "requirement": "Suspension, moderation and seller edit/withdraw racing with reservation/completion preserve eligibility, exclusivity, and durable history.",
-    "status": "NOT_STARTED",
-    "tests": [],
-    "evidence": []
+    "status": "IN_PROGRESS",
+    "tests": [
+      "tests/integration/admin-contracts.test.js::valid reviewed retained-claim completion and concurrent moderation races preserve one decision",
+      "tests/integration/admin-lifecycle.test.js::admin moderation, suspension, restoration, audit and guarded order review lifecycle",
+      "tests/integration/commerce.test.js::moderation, discovery, protected photo, concurrent reservations and offline handoff"
+    ],
+    "evidence": [
+      "Concurrent moderation approve-vs-edit/withdraw races preserve one state and audit; suspension hides listings, blocks new orders and routes held order into REVIEW_REQUIRED with preserved claim/history; edit active hides listing forcing review. Not yet verified: concurrent suspension or seller edit/withdraw racing directly with reservation/completion (tests sequence suspension around existing order rather than racing the write)."
+    ],
+    "environment": "Local Windows, Node 26.15.1 (engines reserve 24.18.x), MongoDB Memory ReplSet 8.0.16 fixtures",
+    "testedCommit": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713",
+    "testedRevision": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713 + uncommitted working tree",
+    "verifiedOn": "2026-12-27"
   },
   {
     "id": "DB-10",
-    "source": "DATABASE_DESIGN.md",
+    "source": "docs/architecture/DATABASE_DESIGN.md",
     "requirement": "Outbox/inbox recovery, lease timeout and repeated delivery preserve one notification/business event per deduplication key; message history survives reconnect.",
-    "status": "NOT_STARTED",
-    "tests": [],
-    "evidence": []
+    "status": "IN_PROGRESS",
+    "tests": [
+      "tests/integration/foundation.test.js::replica set migrations, rollback, outbox claim and API health",
+      "tests/integration/email-delivery.test.js::outbox email delivery uses dynamic recipients, retries transient SMTP errors and dead-letters exhausted attempts",
+      "tests/integration/realtime-contracts.test.js::private chat authorization, realtime origin/session guards, reconnect catch-up and notification read states",
+      "tests/integration/admin-lifecycle.test.js::test-payment failure retry, dismissal, mismatch, conflicting captures and unmatched webhook review",
+      "tests/integration/payment-contracts.test.js::concurrent checkout, delayed capture, retained claim, verify guards, mismatched evidence and distinct webhook events"
+    ],
+    "evidence": [
+      "Concurrent outbox dispatch delivers once and marks DELIVERED; notification notify twice creates one Notification by dedupe key; inbox transient failure retries then processes once and exhausted unmatched event enters REVIEW_REQUIRED; email retries then dead-letters; message history survives reconnect. Not yet verified: explicit lease-timeout expiry/crash recovery after claim and repeated delivery after process restart."
+    ],
+    "environment": "Local Windows, Node 26.15.1 (engines reserve 24.18.x), MongoDB Memory ReplSet 8.0.16 fixtures",
+    "testedRevision": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713 + uncommitted working tree",
+    "verifiedOn": "2026-12-27",
+    "testedCommit": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713"
   },
   {
     "id": "DB-11",
-    "source": "DATABASE_DESIGN.md",
+    "source": "docs/architecture/DATABASE_DESIGN.md",
     "requirement": "Analytics computed from fixture-backed data match counts and avoid mixing TEST and offline totals; protected fields omitted in projections.",
-    "status": "NOT_STARTED",
-    "tests": [],
-    "evidence": []
+    "status": "PASS",
+    "tests": [
+      "tests/integration/admin-contracts.test.js::admin dashboard analytics timezone windows, empty ranges and transaction totals",
+      "tests/integration/commerce.test.js::moderation, discovery, protected photo, concurrent reservations and offline handoff"
+    ],
+    "evidence": [
+      "Analytics from fixtures matches accepted/failed/review/offline counts, daily buckets and timezone boundaries; TEST totals mode/currency separated from offline acknowledged count; protected fields omitted from public catalog and reporter projections."
+    ],
+    "environment": "Local Windows, Node 26.15.1 (engines reserve 24.18.x), MongoDB Memory ReplSet 8.0.16 fixtures",
+    "testedRevision": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713 + uncommitted working tree",
+    "verifiedOn": "2026-12-27",
+    "testedCommit": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713"
   },
   {
     "id": "DB-12",
-    "source": "DATABASE_DESIGN.md",
+    "source": "docs/architecture/DATABASE_DESIGN.md",
     "requirement": "Fresh environment bootstraps all critical named indexes and seeded taxonomy; integration tests run against a transaction-capable DB; backup/restore retains claims, payments, audit and referential integrity.",
-    "status": "NOT_STARTED",
-    "tests": [],
-    "evidence": []
+    "status": "IN_PROGRESS",
+    "tests": [
+      "tests/integration/foundation.test.js::replica set migrations, rollback, outbox claim and API health",
+      "tests/integration/identity.test.js::register, verify, rotate, logout, reset and deny revoked access with real persistence",
+      "tests/integration/commerce.test.js::moderation, discovery, protected photo, concurrent reservations and offline handoff"
+    ],
+    "evidence": [
+      "Fresh MongoMemoryReplSet migrates idempotently, verifyDatabase fails before migrate and passes after, 4 categories seeded once, transaction-capable replica set exercises rollback and all integration tests run on replica sets. Not yet verified: backup/restore drill retaining claims/payments/audit/referential integrity and Atlas environment qualification."
+    ],
+    "environment": "Local Windows, Node 26.15.1 (engines reserve 24.18.x), MongoDB Memory ReplSet 8.0.16 fixtures",
+    "testedRevision": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713 + uncommitted working tree",
+    "verifiedOn": "2026-12-27",
+    "testedCommit": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713"
   },
   {
     "id": "DEP-01",
-    "source": "DEPLOYMENT_AND_ENVIRONMENT.md",
+    "source": "docs/operations/DEPLOYMENT_AND_ENVIRONMENT.md",
     "requirement": "Clean checkout with pinned runtime and lockfile starts local replica set, actual indexes/seeds and API/SPA/socket through proxy; no default admin or destructive pilot command",
-    "status": "NOT_STARTED",
-    "tests": [],
-    "evidence": []
+    "status": "IN_PROGRESS",
+    "tests": [
+      "tests/integration/foundation.test.js::replica set migrations, rollback, outbox claim and API health",
+      "tests/e2e/journeys.test.js::browser: verification, moderation, offline reservation and handoff on desktop and mobile",
+      "tests/integration/commerce.test.js::moderation, discovery, protected photo, concurrent reservations and offline handoff",
+      "tests/integration/media-recovery.test.js::lost upload response recovers once; stale attachment is cleaned without deleting referenced media"
+    ],
+    "evidence": [
+      "Local replica set boots indexes/seeds and SPA/API/socket are exercised by Playwright on localhost with lockfile and .node-version present. Not yet verified on this machine: clean checkout under pinned Node 24.18.x (actual local runtime is Node 26.15.1), actual local Vite proxy topology, and review that no default admin or destructive pilot command exists."
+    ],
+    "environment": "Local Windows, Node 26.15.1 (engines reserve 24.18.x), MongoDB Memory ReplSet 8.0.16 fixtures",
+    "testedRevision": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713 + uncommitted working tree",
+    "verifiedOn": "2026-12-27",
+    "testedCommit": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713"
   },
   {
     "id": "DEP-02",
-    "source": "DEPLOYMENT_AND_ENVIRONMENT.md",
+    "source": "docs/operations/DEPLOYMENT_AND_ENVIRONMENT.md",
     "requirement": "Separate dev/CI/staging/pilot data/credentials/hosts; no secrets in Git/Vite bundle/CI artifacts",
-    "status": "NOT_STARTED",
+    "status": "IN_PROGRESS",
     "tests": [],
-    "evidence": []
+    "evidence": [
+      "Deployment artifacts authored: vercel.json (Vercel SPA/API rewrite, CSP and security headers), render.yaml (Render staging web service with sync:false secret placeholders) and client/.env.example (VITE_SOCKET_URL only). gitignore covers .env, .env.* and .local/; a scan of 152 tracked/untracked-unignored and built client files found no values of 9 secret env settings from server/.env. Not yet verified: live separate staging host/credentials/data, actual Vercel/Render environment secrets and provider isolation."
+    ],
+    "environment": "Local Windows, Node 26.15.1 (engines reserve 24.18.x), MongoDB Memory ReplSet 8.0.16 fixtures",
+    "testedCommit": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713",
+    "testedRevision": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713 + uncommitted working tree",
+    "verifiedOn": "2026-12-30"
   },
   {
     "id": "DEP-03",
-    "source": "DEPLOYMENT_AND_ENVIRONMENT.md",
+    "source": "docs/operations/DEPLOYMENT_AND_ENVIRONMENT.md",
     "requirement": "Required config validation; live/missing/wrong test config cannot launch actual payment; provider outage safe feature degradation",
-    "status": "NOT_STARTED",
-    "tests": [],
-    "evidence": []
+    "status": "IN_PROGRESS",
+    "tests": [
+      "tests/unit/config.test.js",
+      "tests/unit/payment.test.js",
+      "tests/unit/storage.test.js",
+      "tests/unit/email.test.js",
+      "tests/integration/payment-contracts.test.js::concurrent checkout, delayed capture, retained claim, verify guards, mismatched evidence and distinct webhook events",
+      "tests/integration/admin-lifecycle.test.js::test-payment failure retry, dismissal, mismatch, conflicting captures and unmatched webhook review"
+    ],
+    "evidence": [
+      "Config/adapters fail closed for unsafe origins, incomplete/mixed/non-test payment, storage and SMTP settings; missing payment config returns 503 for checkout/webhook while other APIs work; provider failure routes webhook to retry/queue. Not yet verified: deployed readiness behavior for wrong/live config and browser-safe provider outage degradation."
+    ],
+    "environment": "Local Windows, Node 26.15.1 (engines reserve 24.18.x), MongoDB Memory ReplSet 8.0.16 fixtures",
+    "testedRevision": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713 + uncommitted working tree",
+    "verifiedOn": "2026-12-27",
+    "testedCommit": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713"
   },
   {
     "id": "DEP-04",
-    "source": "DEPLOYMENT_AND_ENVIRONMENT.md",
+    "source": "docs/operations/DEPLOYMENT_AND_ENVIRONMENT.md",
     "requirement": "Restricted Atlas users and network/TLS, transaction capability, versioned idempotent bootstrap and migration/rollback rehearsal",
-    "status": "NOT_STARTED",
-    "tests": [],
-    "evidence": []
+    "status": "IN_PROGRESS",
+    "tests": [
+      "tests/integration/foundation.test.js::replica set migrations, rollback, outbox claim and API health"
+    ],
+    "evidence": [
+      "Replica-set migrations are idempotent, verify indexes/seed and rollback transaction works locally. Local Atlas connectivity and guarded npm run db:migrate against campuscart_dev completed without dropping data. Not yet verified: staging Atlas database/restricted roles and network/TLS rules, transaction behavior in staging, production bootstrap and rollback rehearsal."
+    ],
+    "environment": "Local Windows, Node 26.15.1 (engines reserve 24.18.x), MongoDB Memory ReplSet 8.0.16 fixtures",
+    "testedRevision": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713 + uncommitted working tree",
+    "verifiedOn": "2026-12-30",
+    "testedCommit": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713"
   },
   {
     "id": "DEP-05",
-    "source": "DEPLOYMENT_AND_ENVIRONMENT.md",
+    "source": "docs/operations/DEPLOYMENT_AND_ENVIRONMENT.md",
     "requirement": "Same-origin HTTPS, secure cookie/CSRF/CORS, deep links, no API SPA rewrite, raw signature preserved and WSS/polling heartbeat works",
-    "status": "NOT_STARTED",
-    "tests": [],
-    "evidence": []
+    "status": "IN_PROGRESS",
+    "tests": [
+      "tests/integration/security-contracts.test.js::email normalization, challenge lifecycle, JWT validation, CSRF/cookie flags and profile strictness",
+      "tests/integration/payment-contracts.test.js::concurrent checkout, delayed capture, retained claim, verify guards, mismatched evidence and distinct webhook events",
+      "tests/integration/admin-lifecycle.test.js::test-payment failure retry, dismissal, mismatch, conflicting captures and unmatched webhook review",
+      "tests/integration/realtime-contracts.test.js::private chat authorization, realtime origin/session guards, reconnect catch-up and notification read states",
+      "tests/e2e/journeys.test.js::browser: verification, moderation, offline reservation and handoff on desktop and mobile",
+      "tests/integration/identity.test.js::register, verify, rotate, logout, reset and deny revoked access with real persistence",
+      "tests/integration/staging-runtime.test.js::staging static runtime serves SPA fallback, immutable assets, API 404s and provider-safe CSP"
+    ],
+    "evidence": [
+      "Same-origin local HTTP CSRF/CORS/cookie flags, deep SPA routes, raw webhook body HMAC and websocket transport are tested; the single-container staging runtime serves SPA/static assets with no-store index, immutable assets, JSON API 404s, HSTS and Razorpay-safe CSP behind a trusted proxy. Prepared Vercel + Render split-origin configuration (vercel.json rewrite/CSP and VITE_SOCKET_URL direct Render socket) but hosted HTTPS cookie origin, rewrite raw-body preservation and WSS/exact-origin behavior are unverified until deployed."
+    ],
+    "environment": "Local Windows, Node 26.15.1 (engines reserve 24.18.x), MongoDB Memory ReplSet 8.0.16 fixtures",
+    "testedRevision": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713 + uncommitted working tree",
+    "verifiedOn": "2026-12-30",
+    "testedCommit": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713"
   },
   {
     "id": "DEP-06",
-    "source": "DEPLOYMENT_AND_ENVIRONMENT.md",
-    "requirement": "Actual staging Razorpay test success/failure/webhook + private Cloudinary + approved SMTP qualification; no real money, public private image or verification bypass",
+    "source": "docs/operations/DEPLOYMENT_AND_ENVIRONMENT.md",
+    "requirement": "Actual staging Razorpay test success/failure/webhook + private Supabase Storage bucket `product-images` + approved SMTP qualification; no real money, public private image or verification bypass",
     "status": "BLOCKED",
     "owner": "Staging operator",
-    "remaining": "Provide approved staging access, Razorpay Test merchant and webhook registration, private Cloudinary account and controlled SMTP sender/inbox; exercise each provider there.",
+    "remaining": "Deploy the Vercel frontend and Render API with real staging credentials, register the Razorpay TEST webhook at the public Vercel origin, and exercise actual Razorpay TEST checkout/webhook, Supabase private product-images upload/read/direct-access denial and SMTP delivery in staging.",
     "tests": [],
-    "evidence": []
+    "evidence": [
+      "Local provider connectivity was checked outside unit fixtures: SMTP transporter verify, Supabase private product-images store/read/remove roundtrip and Razorpay TEST API authenticated GET orders succeeded against the configured accounts. Actual hosted staging flows (real TEST webhook delivery, hosted SMTP verification/reset, private bucket enforcement from the deployed host) and absence of real money/public image/verification bypass were not exercised because no deployment exists; local connectivity does not qualify staging."
+    ],
+    "environment": "Local Windows, Node 26.15.1 (engines reserve 24.18.x), MongoDB Memory ReplSet 8.0.16 fixtures",
+    "testedCommit": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713",
+    "testedRevision": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713 + uncommitted working tree",
+    "verifiedOn": "2026-12-30"
   },
   {
     "id": "DEP-07",
-    "source": "DEPLOYMENT_AND_ENVIRONMENT.md",
+    "source": "docs/operations/DEPLOYMENT_AND_ENVIRONMENT.md",
     "requirement": "Graceful and crash restart during checkout/expiry/webhook/outbox/message; durable recovery and no double claim or lost state",
-    "status": "NOT_STARTED",
-    "tests": [],
-    "evidence": []
+    "status": "IN_PROGRESS",
+    "tests": [
+      "tests/integration/payment-recovery.test.js::reservation races, ambiguous checkout create, safe close and late capture after reassignment",
+      "tests/integration/media-recovery.test.js::lost upload response recovers once; stale attachment is cleaned without deleting referenced media",
+      "tests/integration/email-delivery.test.js::outbox email delivery uses dynamic recipients, retries transient SMTP errors and dead-letters exhausted attempts",
+      "tests/integration/foundation.test.js::replica set migrations, rollback, outbox claim and API health",
+      "tests/integration/admin-lifecycle.test.js::test-payment failure retry, dismissal, mismatch, conflicting captures and unmatched webhook review",
+      "tests/integration/commerce.test.js::moderation, discovery, protected photo, concurrent reservations and offline handoff",
+      "tests/integration/realtime-contracts.test.js::private chat authorization, realtime origin/session guards, reconnect catch-up and notification read states"
+    ],
+    "evidence": [
+      "Injected lost provider/media responses, UNCERTAIN checkout recovery, outbox claim/retry, webhook transient failure retry, reconnect catch-up and email retry recover durable state without double claim. Not yet verified: actual graceful/crash process restart during checkout, expiry, webhook, outbox and message flows and worker lease takeover."
+    ],
+    "environment": "Local Windows, Node 26.15.1 (engines reserve 24.18.x), MongoDB Memory ReplSet 8.0.16 fixtures",
+    "testedRevision": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713 + uncommitted working tree",
+    "verifiedOn": "2026-12-27",
+    "testedCommit": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713"
   },
   {
     "id": "DEP-08",
-    "source": "DEPLOYMENT_AND_ENVIRONMENT.md",
-    "requirement": "CI full File 13 evidence + 99-ID manifest, build/artifact identity, approved staging promotion and restricted environment secrets",
-    "status": "NOT_STARTED",
+    "source": "docs/operations/DEPLOYMENT_AND_ENVIRONMENT.md",
+    "requirement": "CI full File 13 evidence + 111-ID manifest, build/artifact identity, approved staging promotion and restricted environment secrets",
+    "status": "IN_PROGRESS",
     "tests": [],
-    "evidence": []
+    "evidence": [
+      ".github/workflows/check.yml runs acceptance inventory, lint, unit, integration, build, e2e and audit locally-capable commands; scripts/acceptance.js validates 111-ID manifest inventory only. Not yet verified: remote CI execution, build artifact identity/digest, approved staging promotion and restricted environment secrets."
+    ],
+    "environment": "Local Windows, Node 26.15.1 (engines reserve 24.18.x), MongoDB Memory ReplSet 8.0.16 fixtures",
+    "testedCommit": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713",
+    "testedRevision": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713 + uncommitted working tree",
+    "verifiedOn": "2026-12-27"
   },
   {
     "id": "DEP-09",
-    "source": "DEPLOYMENT_AND_ENVIRONMENT.md",
+    "source": "docs/operations/DEPLOYMENT_AND_ENVIRONMENT.md",
     "requirement": "Protected monitoring/alerts, redacted logs, actionable dead-letter/integrity review, no arbitrary debug/replay",
     "status": "NOT_STARTED",
     "tests": [],
-    "evidence": []
+    "evidence": [
+      "Not started: no protected monitoring/alerts, redacted log review, dead-letter/integrity operator runbook or restricted debug/replay controls verified."
+    ],
+    "environment": "Local Windows, Node 26.15.1 (engines reserve 24.18.x), MongoDB Memory ReplSet 8.0.16 fixtures",
+    "testedCommit": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713",
+    "testedRevision": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713 + uncommitted working tree",
+    "verifiedOn": "2026-12-27"
   },
   {
     "id": "DEP-10",
-    "source": "DEPLOYMENT_AND_ENVIRONMENT.md",
+    "source": "docs/operations/DEPLOYMENT_AND_ENVIRONMENT.md",
     "requirement": "Verified backup frequency/retention and isolated restore drill incl assets/session revocation/late test reconciliation; measured RPO/RTO; rollback exercise",
     "status": "NOT_STARTED",
     "tests": [],
-    "evidence": []
+    "evidence": [
+      "Not started: no verified backup frequency/retention, isolated restore drill, measured RPO/RTO or rollback exercise."
+    ],
+    "environment": "Local Windows, Node 26.15.1 (engines reserve 24.18.x), MongoDB Memory ReplSet 8.0.16 fixtures",
+    "testedCommit": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713",
+    "testedRevision": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713 + uncommitted working tree",
+    "verifiedOn": "2026-12-27"
   },
   {
     "id": "DEP-11",
-    "source": "DEPLOYMENT_AND_ENVIRONMENT.md",
+    "source": "docs/operations/DEPLOYMENT_AND_ENVIRONMENT.md",
     "requirement": "Confirmed college eligibility/domain, moderation/privacy/support policy, approved admin MFA gate and rollout authorization for campus users",
-    "status": "NOT_STARTED",
+    "status": "BLOCKED",
     "tests": [],
-    "evidence": []
+    "evidence": [
+      "Requires confirmed college eligibility/domain policy, moderation/privacy/support policy, approved admin MFA/access gate and campus rollout authorization; not available in this environment."
+    ],
+    "environment": "Local Windows, Node 26.15.1 (engines reserve 24.18.x), MongoDB Memory ReplSet 8.0.16 fixtures",
+    "testedCommit": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713",
+    "testedRevision": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713 + uncommitted working tree",
+    "verifiedOn": "2026-12-27"
   },
   {
     "id": "DEP-12",
-    "source": "DEPLOYMENT_AND_ENVIRONMENT.md",
+    "source": "docs/operations/DEPLOYMENT_AND_ENVIRONMENT.md",
     "requirement": "Post-release actual smoke and status/evidence recorded, test-mode labels unchanged, offline flow works and operator can safely contain failure",
     "status": "NOT_STARTED",
     "tests": [],
-    "evidence": []
+    "evidence": [
+      "Not started: no post-release staging/production smoke, status evidence, test-mode label verification in deployment or operator failure containment drill."
+    ],
+    "environment": "Local Windows, Node 26.15.1 (engines reserve 24.18.x), MongoDB Memory ReplSet 8.0.16 fixtures",
+    "testedCommit": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713",
+    "testedRevision": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713 + uncommitted working tree",
+    "verifiedOn": "2026-12-27"
   },
   {
     "id": "PAY-01",
-    "source": "PAYMENT_INTEGRATION.md",
+    "source": "docs/architecture/PAYMENT_INTEGRATION.md",
     "requirement": "Missing/live/wrong test config, test-only startup: Checkout unavailable/fail readiness; no live request, secret or toggle reachable",
-    "status": "NOT_STARTED",
-    "tests": [],
-    "evidence": []
+    "status": "IN_PROGRESS",
+    "tests": [
+      "tests/unit/payment.test.js",
+      "tests/unit/config.test.js",
+      "tests/integration/payment-contracts.test.js::concurrent checkout, delayed capture, retained claim, verify guards, mismatched evidence and distinct webhook events"
+    ],
+    "evidence": [
+      "Payment config rejects missing/incomplete/mixed-secret/non-test/out-of-range settings; no live credentials or toggles exist; missing payment config returns 503 PAYMENT_UNAVAILABLE for checkout and webhook while other APIs work. Not yet verified: explicit startup/readiness fail-closed assertion when wrong or live payment env is supplied to the app process."
+    ],
+    "environment": "Local Windows, Node 26.15.1 (engines reserve 24.18.x), MongoDB Memory ReplSet 8.0.16 fixtures",
+    "testedRevision": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713 + uncommitted working tree",
+    "verifiedOn": "2026-12-27",
+    "testedCommit": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713"
   },
   {
     "id": "PAY-02",
-    "source": "PAYMENT_INTEGRATION.md",
+    "source": "docs/architecture/PAYMENT_INTEGRATION.md",
     "requirement": "Valid eligible reservation and create checkout: Amount in paise from snapshot; two concurrent requests map one provider order and receipt",
-    "status": "NOT_STARTED",
-    "tests": [],
-    "evidence": []
+    "status": "PASS",
+    "tests": [
+      "tests/integration/payment-contracts.test.js::concurrent checkout, delayed capture, retained claim, verify guards, mismatched evidence and distinct webhook events",
+      "tests/integration/commerce.test.js::moderation, discovery, protected photo, concurrent reservations and offline handoff",
+      "tests/integration/payment-recovery.test.js::reservation races, ambiguous checkout create, safe close and late capture after reassignment"
+    ],
+    "evidence": [
+      "Valid eligible reservation creates checkout with amountMinor from snapshot; two concurrent checkout requests produce one provider create with exact receipt cc_t_<orderId> and amount in paise, both responses 200/202; retry returns READY same provider order, altered checkout body 422, expectedAmountMinor/merchantReference persisted."
+    ],
+    "environment": "Local Windows, Node 26.15.1 (engines reserve 24.18.x), MongoDB Memory ReplSet 8.0.16 fixtures",
+    "testedRevision": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713 + uncommitted working tree",
+    "verifiedOn": "2026-12-27",
+    "testedCommit": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713"
   },
   {
     "id": "PAY-03",
-    "source": "PAYMENT_INTEGRATION.md",
+    "source": "docs/architecture/PAYMENT_INTEGRATION.md",
     "requirement": "Timeout or crash after provider create before local save: Durable UNCERTAIN recovered by receipt; no duplicate ambiguous create or wrong ID adoption",
-    "status": "NOT_STARTED",
-    "tests": [],
-    "evidence": []
+    "status": "PASS",
+    "tests": [
+      "tests/integration/payment-recovery.test.js::reservation races, ambiguous checkout create, safe close and late capture after reassignment",
+      "tests/integration/payment-contracts.test.js::concurrent checkout, delayed capture, retained claim, verify guards, mismatched evidence and distinct webhook events"
+    ],
+    "evidence": [
+      "Provider create throws after accepting: durable Checkout state UNCERTAIN persisted, tick recovers providerOrderId via receipt lookup, startCheckout returns READY, provider creates count stays 1, no duplicate order or wrong ID adoption."
+    ],
+    "environment": "Local Windows, Node 26.15.1 (engines reserve 24.18.x), MongoDB Memory ReplSet 8.0.16 fixtures",
+    "testedRevision": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713 + uncommitted working tree",
+    "verifiedOn": "2026-12-27",
+    "testedCommit": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713"
   },
   {
     "id": "PAY-04",
-    "source": "PAYMENT_INTEGRATION.md",
+    "source": "docs/architecture/PAYMENT_INTEGRATION.md",
     "requirement": "Actual successful test checkout: Valid signature plus captured matching provider facts -> one accepted attempt, confirmed order, retained item claim",
-    "status": "NOT_STARTED",
-    "tests": [],
-    "evidence": []
+    "status": "IN_PROGRESS",
+    "tests": [
+      "tests/integration/payment-contracts.test.js::concurrent checkout, delayed capture, retained claim, verify guards, mismatched evidence and distinct webhook events",
+      "tests/integration/commerce.test.js::moderation, discovery, protected photo, concurrent reservations and offline handoff"
+    ],
+    "evidence": [
+      "With deterministic fixture provider facts, valid checkout signature plus matching captured payment/order confirms one accepted attempt with retained item claim, replay is idempotent and no duplicate acceptance. Actual Razorpay TEST checkout/provider qualification is unavailable and tracked as BLOCKED under DEP-06."
+    ],
+    "environment": "Local Windows, Node 26.15.1 (engines reserve 24.18.x), MongoDB Memory ReplSet 8.0.16 fixtures",
+    "testedRevision": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713 + uncommitted working tree",
+    "verifiedOn": "2026-12-27",
+    "testedCommit": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713"
   },
   {
     "id": "PAY-05",
-    "source": "PAYMENT_INTEGRATION.md",
+    "source": "docs/architecture/PAYMENT_INTEGRATION.md",
     "requirement": "Authorized only, delayed capture, missing handler/tab close: Pending until trusted capture; webhook/reconciler can confirm independently; no fake success",
-    "status": "NOT_STARTED",
-    "tests": [],
-    "evidence": []
+    "status": "PASS",
+    "tests": [
+      "tests/integration/payment-contracts.test.js::concurrent checkout, delayed capture, retained claim, verify guards, mismatched evidence and distinct webhook events",
+      "tests/integration/admin-lifecycle.test.js::test-payment failure retry, dismissal, mismatch, conflicting captures and unmatched webhook review",
+      "tests/integration/payment-contracts.test.js::cancellation and checkout close reconciliation release only after trusted provider facts"
+    ],
+    "evidence": [
+      "Authorized-only payment returns 202 and stays RESERVED/TEST_PROCESSING with PENDING attempt and zero accepted attempts for the same reservation claim; trusted captured webhook/reconciler and verify independently confirm once; dismissal/client-failure leaves state pending and later verify confirms; no fake success returned."
+    ],
+    "environment": "Local Windows, Node 26.15.1 (engines reserve 24.18.x), MongoDB Memory ReplSet 8.0.16 fixtures",
+    "testedRevision": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713 + uncommitted working tree",
+    "verifiedOn": "2026-12-27",
+    "testedCommit": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713"
   },
   {
     "id": "PAY-06",
-    "source": "PAYMENT_INTEGRATION.md",
+    "source": "docs/architecture/PAYMENT_INTEGRATION.md",
     "requirement": "Invalid/malformed signature, tampered submitted provider order: Reject verification; no accepted test payment/state mutation",
-    "status": "NOT_STARTED",
-    "tests": [],
-    "evidence": []
+    "status": "PASS",
+    "tests": [
+      "tests/integration/payment-contracts.test.js::concurrent checkout, delayed capture, retained claim, verify guards, mismatched evidence and distinct webhook events",
+      "tests/integration/commerce.test.js::moderation, discovery, protected photo, concurrent reservations and offline handoff"
+    ],
+    "evidence": [
+      "Malformed/tampered 63/64-char signatures, substituted provider order, bad payment ID, extra fields and empty verify bodies return 400; Attempt count, order status/paymentStatus and listing claim remain unchanged."
+    ],
+    "environment": "Local Windows, Node 26.15.1 (engines reserve 24.18.x), MongoDB Memory ReplSet 8.0.16 fixtures",
+    "testedRevision": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713 + uncommitted working tree",
+    "verifiedOn": "2026-12-27",
+    "testedCommit": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713"
   },
   {
     "id": "PAY-07",
-    "source": "PAYMENT_INTEGRATION.md",
+    "source": "docs/architecture/PAYMENT_INTEGRATION.md",
     "requirement": "Mismatched payment ID/order/receipt/amount/currency, partial or refunded state: Never accept; preserve facts and review",
-    "status": "NOT_STARTED",
-    "tests": [],
-    "evidence": []
+    "status": "PASS",
+    "tests": [
+      "tests/integration/payment-contracts.test.js::concurrent checkout, delayed capture, retained claim, verify guards, mismatched evidence and distinct webhook events",
+      "tests/integration/admin-lifecycle.test.js::test-payment failure retry, dismissal, mismatch, conflicting captures and unmatched webhook review"
+    ],
+    "evidence": [
+      "Mismatched provider payment ID, amount, currency, refunded amount, wrong provider order and mismatched receipt/account matching produce REVIEW_REQUIRED/TEST_REVIEW_REQUIRED with observed facts retained, zero accepted attempts and admin claim hold; attempts are never accepted and admin can only resolve with guarded CANCEL_ORDER."
+    ],
+    "environment": "Local Windows, Node 26.15.1 (engines reserve 24.18.x), MongoDB Memory ReplSet 8.0.16 fixtures",
+    "testedCommit": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713",
+    "testedRevision": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713 + uncommitted working tree",
+    "verifiedOn": "2026-12-27"
   },
   {
     "id": "PAY-08",
-    "source": "PAYMENT_INTEGRATION.md",
+    "source": "docs/architecture/PAYMENT_INTEGRATION.md",
     "requirement": "Actual test provider failed attempt, retry allowed: TEST_FAILED based on trusted facts; valid retry reuses provider order, no new internal order",
-    "status": "NOT_STARTED",
-    "tests": [],
-    "evidence": []
+    "status": "IN_PROGRESS",
+    "tests": [
+      "tests/integration/admin-lifecycle.test.js::test-payment failure retry, dismissal, mismatch, conflicting captures and unmatched webhook review",
+      "tests/integration/payment-contracts.test.js::concurrent checkout, delayed capture, retained claim, verify guards, mismatched evidence and distinct webhook events"
+    ],
+    "evidence": [
+      "With fixture provider facts, failed payment sets order RESERVED/TEST_FAILED and Attempt FAILED with firstFailedAt; valid retry reuses same provider order and later verified capture confirms with one FAILED and one accepted attempt. Actual Razorpay TEST provider failed-attempt qualification is unavailable and blocked under DEP-06."
+    ],
+    "environment": "Local Windows, Node 26.15.1 (engines reserve 24.18.x), MongoDB Memory ReplSet 8.0.16 fixtures",
+    "testedCommit": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713",
+    "testedRevision": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713 + uncommitted working tree",
+    "verifiedOn": "2026-12-27"
   },
   {
     "id": "PAY-09",
-    "source": "PAYMENT_INTEGRATION.md",
+    "source": "docs/architecture/PAYMENT_INTEGRATION.md",
     "requirement": "Checkout modal dismissal/client failure: Record event only; no forced failure or cancellation; authoritative reload/reconcile",
-    "status": "NOT_STARTED",
-    "tests": [],
-    "evidence": []
+    "status": "PASS",
+    "tests": [
+      "tests/integration/admin-lifecycle.test.js::test-payment failure retry, dismissal, mismatch, conflicting captures and unmatched webhook review"
+    ],
+    "evidence": [
+      "Dismissal reason FORCED/unknown returns 422, non-buyer actors 404; valid DISMISSED and CLIENT_FAILURE record event types only, keep order RESERVED/TEST_PROCESSING, and later authoritative verify confirmation works; no forced failure/cancellation is applied."
+    ],
+    "environment": "Local Windows, Node 26.15.1 (engines reserve 24.18.x), MongoDB Memory ReplSet 8.0.16 fixtures",
+    "testedCommit": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713",
+    "testedRevision": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713 + uncommitted working tree",
+    "verifiedOn": "2026-12-27"
   },
   {
     "id": "PAY-10",
-    "source": "PAYMENT_INTEGRATION.md",
+    "source": "docs/architecture/PAYMENT_INTEGRATION.md",
     "requirement": "Real test signed webhook, tampered raw body, incorrect secret: Legitimate event durable and processed; invalid rejected; raw-body fixture verifies original bytes",
-    "status": "NOT_STARTED",
-    "tests": [],
-    "evidence": []
+    "status": "IN_PROGRESS",
+    "tests": [
+      "tests/integration/commerce.test.js::moderation, discovery, protected photo, concurrent reservations and offline handoff",
+      "tests/integration/payment-contracts.test.js::concurrent checkout, delayed capture, retained claim, verify guards, mismatched evidence and distinct webhook events",
+      "tests/integration/admin-lifecycle.test.js::test-payment failure retry, dismissal, mismatch, conflicting captures and unmatched webhook review",
+      "tests/unit/payment.test.js"
+    ],
+    "evidence": [
+      "Held raw-body webhook fixture verifies original bytes/signature: valid 202 durable Inbox processed, tampered raw or wrong signature 400, same event key duplicate 202 single Inbox, conflicting bytes 409. Actual Razorpay TEST signed webhook delivery to staging is unavailable and blocked under DEP-06."
+    ],
+    "environment": "Local Windows, Node 26.15.1 (engines reserve 24.18.x), MongoDB Memory ReplSet 8.0.16 fixtures",
+    "testedRevision": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713 + uncommitted working tree",
+    "verifiedOn": "2026-12-27",
+    "testedCommit": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713"
   },
   {
     "id": "PAY-11",
-    "source": "PAYMENT_INTEGRATION.md",
+    "source": "docs/architecture/PAYMENT_INTEGRATION.md",
     "requirement": "Webhook replay and distinct event types for same attempt: Same event no-op; distinct event reconciled without duplicate acceptance/order/event/notification",
-    "status": "NOT_STARTED",
-    "tests": [],
-    "evidence": []
+    "status": "PASS",
+    "tests": [
+      "tests/integration/payment-contracts.test.js::concurrent checkout, delayed capture, retained claim, verify guards, mismatched evidence and distinct webhook events",
+      "tests/integration/admin-lifecycle.test.js::test-payment failure retry, dismissal, mismatch, conflicting captures and unmatched webhook review",
+      "tests/integration/commerce.test.js::moderation, discovery, protected photo, concurrent reservations and offline handoff"
+    ],
+    "evidence": [
+      "Replayed same webhook event records one Inbox and processing is no-op; distinct authorized/captured/failed events for the same accepted attempt process without duplicate OrderEvent or NOTICE; stale failure event after capture does not downgrade or add notice."
+    ],
+    "environment": "Local Windows, Node 26.15.1 (engines reserve 24.18.x), MongoDB Memory ReplSet 8.0.16 fixtures",
+    "testedRevision": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713 + uncommitted working tree",
+    "verifiedOn": "2026-12-27",
+    "testedCommit": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713"
   },
   {
     "id": "PAY-12",
-    "source": "PAYMENT_INTEGRATION.md",
+    "source": "docs/architecture/PAYMENT_INTEGRATION.md",
     "requirement": "Out-of-order capture/authorized/failure events and lost webhook: No regression of capture; trusted fetch/reconciliation restores authoritative state",
-    "status": "NOT_STARTED",
-    "tests": [],
-    "evidence": []
+    "status": "PASS",
+    "tests": [
+      "tests/integration/payment-contracts.test.js::concurrent checkout, delayed capture, retained claim, verify guards, mismatched evidence and distinct webhook events",
+      "tests/integration/admin-lifecycle.test.js::test-payment failure retry, dismissal, mismatch, conflicting captures and unmatched webhook review",
+      "tests/integration/payment-recovery.test.js::reservation races, ambiguous checkout create, safe close and late capture after reassignment"
+    ],
+    "evidence": [
+      "Failure then capture for same attempt recovers from TEST_FAILED to CONFIRMED through signed webhook; out-of-order stale failure after capture ignored; failed webhook processing retried by tick to CONFIRMED; verify/reconcile restores authoritative provider state without regression."
+    ],
+    "environment": "Local Windows, Node 26.15.1 (engines reserve 24.18.x), MongoDB Memory ReplSet 8.0.16 fixtures",
+    "testedCommit": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713",
+    "testedRevision": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713 + uncommitted working tree",
+    "verifiedOn": "2026-12-27"
   },
   {
     "id": "PAY-13",
-    "source": "PAYMENT_INTEGRATION.md",
+    "source": "docs/architecture/PAYMENT_INTEGRATION.md",
     "requirement": "Two verified candidate attempts/concurrent verification workers: At most one accepted attempt; extra conflicting success retained for review",
-    "status": "NOT_STARTED",
-    "tests": [],
-    "evidence": []
+    "status": "PASS",
+    "tests": [
+      "tests/integration/admin-lifecycle.test.js::test-payment failure retry, dismissal, mismatch, conflicting captures and unmatched webhook review"
+    ],
+    "evidence": [
+      "Two verified captures for one order accept exactly one attempt while extra SUCCEEDED attempt stays acceptedForOrder false and order enters review; admin RETURN_TO_CONFIRMED restores first accepted capture with one accepted attempt; two concurrent verification workers also yield exactly one accepted attempt with both attempts stored."
+    ],
+    "environment": "Local Windows, Node 26.15.1 (engines reserve 24.18.x), MongoDB Memory ReplSet 8.0.16 fixtures",
+    "testedCommit": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713",
+    "testedRevision": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713 + uncommitted working tree",
+    "verifiedOn": "2026-12-27"
   },
   {
     "id": "PAY-14",
-    "source": "PAYMENT_INTEGRATION.md",
+    "source": "docs/architecture/PAYMENT_INTEGRATION.md",
     "requirement": "Webhook persistence failure, processing crash, lease expiry: No false acknowledged receipt; retry recovers; transaction/outbox business effect once",
-    "status": "NOT_STARTED",
-    "tests": [],
-    "evidence": []
+    "status": "IN_PROGRESS",
+    "tests": [
+      "tests/integration/admin-lifecycle.test.js::test-payment failure retry, dismissal, mismatch, conflicting captures and unmatched webhook review",
+      "tests/integration/foundation.test.js::replica set migrations, rollback, outbox claim and API health"
+    ],
+    "evidence": [
+      "Transient payment provider failure marks Inbox RETRYABLE and a later tick processes once; outbox claim concurrency delivers once. Not yet verified: injected DB persistence failure before webhook acknowledgment, processing crash mid-transaction and inbox/worker lease expiry recovery."
+    ],
+    "environment": "Local Windows, Node 26.15.1 (engines reserve 24.18.x), MongoDB Memory ReplSet 8.0.16 fixtures",
+    "testedCommit": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713",
+    "testedRevision": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713 + uncommitted working tree",
+    "verifiedOn": "2026-12-27"
   },
   {
     "id": "PAY-15",
-    "source": "PAYMENT_INTEGRATION.md",
+    "source": "docs/architecture/PAYMENT_INTEGRATION.md",
     "requirement": "Cancel/expire before provider order, ready no attempt, terminal failed attempt: Safe close/release only after checks; no deletion; eligible listing available",
-    "status": "NOT_STARTED",
-    "tests": [],
-    "evidence": []
+    "status": "PASS",
+    "tests": [
+      "tests/integration/payment-contracts.test.js::cancellation and checkout close reconciliation release only after trusted provider facts",
+      "tests/integration/payment-recovery.test.js::reservation races, ambiguous checkout create, safe close and late capture after reassignment",
+      "tests/integration/admin-lifecycle.test.js::test-payment failure retry, dismissal, mismatch, conflicting captures and unmatched webhook review"
+    ],
+    "evidence": [
+      "Cancel before provider order releases immediately, replay idempotent, altered payload 409 and one event; cancel after ready checkout enters REVIEW_REQUIRED holding claim until provider-safe close releases listing/checkout to CLOSED with re-reservation possible; expiry holds claim until reconciliation then expires and releases; failed attempt keeps reservation for retry; orders/history never deleted."
+    ],
+    "environment": "Local Windows, Node 26.15.1 (engines reserve 24.18.x), MongoDB Memory ReplSet 8.0.16 fixtures",
+    "testedRevision": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713 + uncommitted working tree",
+    "verifiedOn": "2026-12-27",
+    "testedCommit": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713"
   },
   {
     "id": "PAY-16",
-    "source": "PAYMENT_INTEGRATION.md",
+    "source": "docs/architecture/PAYMENT_INTEGRATION.md",
     "requirement": "Pending/uncertain checkout expiry or cancellation: Stop new checkout; hold until reconciliation or visible review; no double sale",
-    "status": "NOT_STARTED",
-    "tests": [],
-    "evidence": []
+    "status": "IN_PROGRESS",
+    "tests": [
+      "tests/integration/payment-contracts.test.js::concurrent checkout, delayed capture, retained claim, verify guards, mismatched evidence and distinct webhook events",
+      "tests/integration/payment-contracts.test.js::cancellation and checkout close reconciliation release only after trusted provider facts",
+      "tests/integration/payment-recovery.test.js::reservation races, ambiguous checkout create, safe close and late capture after reassignment",
+      "tests/integration/admin-lifecycle.test.js::test-payment failure retry, dismissal, mismatch, conflicting captures and unmatched webhook review"
+    ],
+    "evidence": [
+      "Ready/uncertain cancel and expiry hold claims in REVIEW_REQUIRED or UNCERTAIN without double sale; captured-during-close stays held; late capture after release reviewed without stealing claim; no new checkout from closed/cancelled order is not asserted explicitly. Not yet verified: direct attempt to start/complete new checkout while order is REVIEW_REQUIRED or checkout UNCERTAIN."
+    ],
+    "environment": "Local Windows, Node 26.15.1 (engines reserve 24.18.x), MongoDB Memory ReplSet 8.0.16 fixtures",
+    "testedRevision": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713 + uncommitted working tree",
+    "verifiedOn": "2026-12-27",
+    "testedCommit": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713"
   },
   {
     "id": "PAY-17",
-    "source": "PAYMENT_INTEGRATION.md",
+    "source": "docs/architecture/PAYMENT_INTEGRATION.md",
     "requirement": "Close intent vs captured verification race; late success after release/new reservation: Guarded ordering; late payment never takes new buyer claim; review/evidence persisted",
-    "status": "NOT_STARTED",
-    "tests": [],
-    "evidence": []
+    "status": "PASS",
+    "tests": [
+      "tests/integration/payment-contracts.test.js::cancellation and checkout close reconciliation release only after trusted provider facts",
+      "tests/integration/payment-recovery.test.js::reservation races, ambiguous checkout create, safe close and late capture after reassignment"
+    ],
+    "evidence": [
+      "Close intent then trusted tick seeing captured payment keeps order REVIEW_REQUIRED, holdsClaim true, listing RESERVED with claim pointer, accepted attempt absent, checkout remains READY and evidence persisted; late verified capture after release/reassignment creates review with acceptedForOrder false while new buyer claim pointer stays intact."
+    ],
+    "environment": "Local Windows, Node 26.15.1 (engines reserve 24.18.x), MongoDB Memory ReplSet 8.0.16 fixtures",
+    "testedRevision": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713 + uncommitted working tree",
+    "verifiedOn": "2026-12-27",
+    "testedCommit": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713"
   },
   {
     "id": "PAY-18",
-    "source": "PAYMENT_INTEGRATION.md",
+    "source": "docs/architecture/PAYMENT_INTEGRATION.md",
     "requirement": "Offline arrangement, buyer/seller acknowledgment, both handoff confirmations: No provider API call/checkout; correct independent statuses, order completed/listing sold once",
-    "status": "NOT_STARTED",
-    "tests": [],
-    "evidence": []
+    "status": "PASS",
+    "tests": [
+      "tests/integration/commerce.test.js::moderation, discovery, protected photo, concurrent reservations and offline handoff",
+      "tests/integration/marketplace-contracts.test.js::listing validation, filters, private wishlist, contact consent and guarded offline transitions",
+      "tests/e2e/journeys.test.js::browser: verification, moderation, offline reservation and handoff on desktop and mobile"
+    ],
+    "evidence": [
+      "Offline orders create zero provider records; seller arrangement, buyer payment report, seller acknowledgment and both handoff confirmations produce independent statuses/events once; order completes and listing becomes SOLD once; browser offline handoff completes with COMPLETED order and database amountMinor 12525."
+    ],
+    "environment": "Local Windows, Node 26.15.1 (engines reserve 24.18.x), MongoDB Memory ReplSet 8.0.16 fixtures",
+    "testedRevision": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713 + uncommitted working tree",
+    "verifiedOn": "2026-12-27",
+    "testedCommit": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713"
   },
   {
     "id": "PAY-19",
-    "source": "PAYMENT_INTEGRATION.md",
+    "source": "docs/architecture/PAYMENT_INTEGRATION.md",
     "requirement": "Unauthorized buyer/seller/admin actions; contested handoff: 403/404/409 as appropriate; no arbitrary confirmation, actor spoof, payout/refund or state overwrite",
-    "status": "NOT_STARTED",
-    "tests": [],
-    "evidence": []
+    "status": "PASS",
+    "tests": [
+      "tests/integration/marketplace-contracts.test.js::listing validation, filters, private wishlist, contact consent and guarded offline transitions",
+      "tests/integration/payment-contracts.test.js::cancellation and checkout close reconciliation release only after trusted provider facts",
+      "tests/integration/admin-contracts.test.js::report lifecycle, evidence authorization, idempotent admin decisions and admin session revocation",
+      "tests/integration/admin-lifecycle.test.js::admin moderation, suspension, restoration, audit and guarded order review lifecycle",
+      "tests/integration/payment-contracts.test.js::concurrent checkout, delayed capture, retained claim, verify guards, mismatched evidence and distinct webhook events"
+    ],
+    "evidence": [
+      "Non-participants get 404, unauthorized roles 403/409, invalid payloads 422, duplicates/stale versions 409; actor attribution via OrderEvent matches real buyer/seller; seller cannot cancel buyer online order; admin reverse operations require admin; review decisions enforce expectedVersion/decision/reason; no client path to payout/refund or arbitrary state overwrite."
+    ],
+    "environment": "Local Windows, Node 26.15.1 (engines reserve 24.18.x), MongoDB Memory ReplSet 8.0.16 fixtures",
+    "testedRevision": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713 + uncommitted working tree",
+    "verifiedOn": "2026-12-27",
+    "testedCommit": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713"
   },
   {
     "id": "PAY-20",
-    "source": "PAYMENT_INTEGRATION.md",
+    "source": "docs/architecture/PAYMENT_INTEGRATION.md",
     "requirement": "Live-key scan, front-end labels, admin analytics and notification retries: Explicit test labels, no actual settlement claims, simulated totals deduped, no secrets/card data leaked",
-    "status": "NOT_STARTED",
-    "tests": [],
-    "evidence": []
+    "status": "IN_PROGRESS",
+    "tests": [
+      "tests/unit/payment.test.js",
+      "tests/unit/config.test.js",
+      "tests/integration/payment-contracts.test.js::concurrent checkout, delayed capture, retained claim, verify guards, mismatched evidence and distinct webhook events",
+      "tests/integration/admin-contracts.test.js::admin dashboard analytics timezone windows, empty ranges and transaction totals",
+      "tests/integration/email-delivery.test.js::outbox email delivery uses dynamic recipients, retries transient SMTP errors and dead-letters exhausted attempts",
+      "tests/integration/commerce.test.js::moderation, discovery, protected photo, concurrent reservations and offline handoff"
+    ],
+    "evidence": [
+      "Live payment configuration rejected; API checkout advertises mode TEST and label CAMPUS CART (TEST MODE); analytics mode TEST separated from offline acknowledgments; notification/email retries deduped and no secrets/card data exposed. Not yet verified: repository secret/live-key scan evidence, browser checkout label display and end-to-end UI settlement copy."
+    ],
+    "environment": "Local Windows, Node 26.15.1 (engines reserve 24.18.x), MongoDB Memory ReplSet 8.0.16 fixtures",
+    "testedRevision": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713 + uncommitted working tree",
+    "verifiedOn": "2026-12-27",
+    "testedCommit": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713"
   },
   {
     "id": "INT-01",
-    "source": "REALTIME_AND_EXTERNAL_INTEGRATIONS.md",
+    "source": "docs/architecture/REALTIME_AND_EXTERNAL_INTEGRATIONS.md",
     "requirement": "Untrusted origin/invalid JWT/guessed room denied, active session and ownership enforced.",
-    "status": "NOT_STARTED",
-    "tests": [],
-    "evidence": []
+    "status": "PASS",
+    "tests": [
+      "tests/integration/realtime-contracts.test.js::private chat authorization, realtime origin/session guards, reconnect catch-up and notification read states",
+      "tests/integration/commerce.test.js::moderation, discovery, protected photo, concurrent reservations and offline handoff",
+      "tests/integration/identity.test.js::register, verify, rotate, logout, reset and deny revoked access with real persistence",
+      "tests/integration/security-contracts.test.js::email normalization, challenge lifecycle, JWT validation, CSRF/cookie flags and profile strictness"
+    ],
+    "evidence": [
+      "Socket rejects untrusted Origin, invalid and missing token; guessed/malformed room join/send/read denied NOT_FOUND; outsider REST conversation/message/read 404; admin/seller cannot start conversations 404; expired/revoked session disconnects/denies; ownership enforced for participants."
+    ],
+    "environment": "Local Windows, Node 26.15.1 (engines reserve 24.18.x), MongoDB Memory ReplSet 8.0.16 fixtures",
+    "testedRevision": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713 + uncommitted working tree",
+    "verifiedOn": "2026-12-27",
+    "testedCommit": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713"
   },
   {
     "id": "INT-02",
-    "source": "REALTIME_AND_EXTERNAL_INTEGRATIONS.md",
+    "source": "docs/architecture/REALTIME_AND_EXTERNAL_INTEGRATIONS.md",
     "requirement": "Persistent chat with same retry ID from REST/socket results in one Message; changed content conflicts.",
     "status": "PASS",
-    "testedCommit": "337f4f6e43665c1f367fbc3d0fdee26b24bfb5a2",
-    "environment": "Windows loopback, MongoDB 8.0.16 replica set, Socket.IO and REST",
-    "implementation": ["server/src/modules/messaging/service.js"],
-    "tests": ["tests/integration/commerce.test.js"],
-    "evidence": ["Socket send acknowledged; REST replay returned 200; history contained one message; changed body with same ID returned 409."]
+    "testedCommit": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713",
+    "environment": "Local Windows, Node 26.15.1 (engines reserve 24.18.x), MongoDB Memory ReplSet 8.0.16 fixtures",
+    "implementation": [
+      "server/src/modules/messaging/service.js"
+    ],
+    "tests": [
+      "tests/integration/commerce.test.js::moderation, discovery, protected photo, concurrent reservations and offline handoff",
+      "tests/integration/realtime-contracts.test.js::private chat authorization, realtime origin/session guards, reconnect catch-up and notification read states"
+    ],
+    "evidence": [
+      "Same clientMessageId sent over Socket.IO then REST produces one Message; retry over either transport replays same message/sequence; changed body with same retry ID returns 409 or VERSION_CONFLICT."
+    ],
+    "testedRevision": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713 + uncommitted working tree",
+    "verifiedOn": "2026-12-27"
   },
   {
     "id": "INT-03",
-    "source": "REALTIME_AND_EXTERNAL_INTEGRATIONS.md",
+    "source": "docs/architecture/REALTIME_AND_EXTERNAL_INTEGRATIONS.md",
     "requirement": "Concurrent send/rollback/out-of-order worker emits produce contiguous committed sequence; UI dedupes and sorts.",
-    "status": "NOT_STARTED",
-    "tests": [],
-    "evidence": []
+    "status": "IN_PROGRESS",
+    "tests": [
+      "tests/integration/realtime-contracts.test.js::private chat authorization, realtime origin/session guards, reconnect catch-up and notification read states",
+      "tests/integration/commerce.test.js::moderation, discovery, protected photo, concurrent reservations and offline handoff"
+    ],
+    "evidence": [
+      "Sequential messages receive contiguous sequence 1,2; retry dedupes; reconnect catch-up uses lastSequence. Not yet verified: concurrent send/transaction rollback/out-of-order worker emission sequence guarantee and frontend UI dedupe/sort behavior."
+    ],
+    "environment": "Local Windows, Node 26.15.1 (engines reserve 24.18.x), MongoDB Memory ReplSet 8.0.16 fixtures",
+    "testedCommit": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713",
+    "testedRevision": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713 + uncommitted working tree",
+    "verifiedOn": "2026-12-27"
   },
   {
     "id": "INT-04",
-    "source": "REALTIME_AND_EXTERNAL_INTEGRATIONS.md",
+    "source": "docs/architecture/REALTIME_AND_EXTERNAL_INTEGRATIONS.md",
     "requirement": "Lost ack, retry, disconnect and process restart recover message; no fake saved/delivered state.",
-    "status": "NOT_STARTED",
-    "tests": [],
-    "evidence": []
+    "status": "IN_PROGRESS",
+    "tests": [
+      "tests/integration/realtime-contracts.test.js::private chat authorization, realtime origin/session guards, reconnect catch-up and notification read states",
+      "tests/integration/commerce.test.js::moderation, discovery, protected photo, concurrent reservations and offline handoff"
+    ],
+    "evidence": [
+      "Socket/REST retry with same clientMessageId recovers same message; disconnect then reconnect recovers missed seq via lastSequence and page history; failed validations write no message. Not yet verified: simulated lost-ack network race and process restart recovery with no fake saved/delivered state."
+    ],
+    "environment": "Local Windows, Node 26.15.1 (engines reserve 24.18.x), MongoDB Memory ReplSet 8.0.16 fixtures",
+    "testedRevision": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713 + uncommitted working tree",
+    "verifiedOn": "2026-12-27",
+    "testedCommit": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713"
   },
   {
     "id": "INT-05",
-    "source": "REALTIME_AND_EXTERNAL_INTEGRATIONS.md",
-    "requirement": "Join/history race and reconnect after missed events recover every authorized message through sequence and cursor.",
-    "status": "NOT_STARTED",
-    "tests": [],
-    "evidence": []
+    "source": "docs/architecture/REALTIME_AND_EXTERNAL_INTEGRATIONS.md",
+    "requirement": "Join/history race and reconnect after missed events recover every authorized message through sequence and page-based history catch-up.",
+    "status": "PASS",
+    "tests": [
+      "tests/integration/realtime-contracts.test.js::private chat authorization, realtime origin/session guards, reconnect catch-up and notification read states",
+      "tests/integration/commerce.test.js::moderation, discovery, protected photo, concurrent reservations and offline handoff"
+    ],
+    "evidence": [
+      "Seller disconnects, buyer sends seq 2, reconnect join returns lastSequence 2 and page history returns seq 2 then 1; REST and socket history pagination recover every authorized message; outsider remains 404."
+    ],
+    "environment": "Local Windows, Node 26.15.1 (engines reserve 24.18.x), MongoDB Memory ReplSet 8.0.16 fixtures",
+    "testedRevision": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713 + uncommitted working tree",
+    "verifiedOn": "2026-12-27",
+    "testedCommit": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713"
   },
   {
     "id": "INT-06",
-    "source": "REALTIME_AND_EXTERNAL_INTEGRATIONS.md",
+    "source": "docs/architecture/REALTIME_AND_EXTERNAL_INTEGRATIONS.md",
     "requirement": "Read cursor cannot regress across tabs; count incoming visible messages only; redacted messages and private unread state respected.",
     "status": "PASS",
-    "testedCommit": "337f4f6e43665c1f367fbc3d0fdee26b24bfb5a2",
-    "environment": "Windows loopback, MongoDB 8.0.16 replica set, REST",
-    "implementation": ["server/src/modules/messaging/service.js"],
-    "tests": ["tests/integration/commerce.test.js"],
-    "evidence": ["Two messages yielded counts 2 for recipient and 0 for sender; removal reduced recipient count to 1. Read requests for sequence 2 then 1 both returned sequence 2 and zero unread."]
+    "testedCommit": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713",
+    "environment": "Local Windows, Node 26.15.1 (engines reserve 24.18.x), MongoDB Memory ReplSet 8.0.16 fixtures",
+    "implementation": [
+      "server/src/modules/messaging/service.js"
+    ],
+    "tests": [
+      "tests/integration/commerce.test.js::moderation, discovery, protected photo, concurrent reservations and offline handoff",
+      "tests/integration/realtime-contracts.test.js::private chat authorization, realtime origin/session guards, reconnect catch-up and notification read states"
+    ],
+    "evidence": [
+      "Read cursor with older then newer message keeps lastReadSequence at 2 and unread 0 (no regression); unread counts incoming visible messages only; removed message redacted and seller unread recalculated 2 to 1; buyer/seller unread private; socket conversation:read updates lastReadSequence/unread; invalid notification IDs 422."
+    ],
+    "testedRevision": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713 + uncommitted working tree",
+    "verifiedOn": "2026-12-27"
   },
   {
     "id": "INT-07",
-    "source": "REALTIME_AND_EXTERNAL_INTEGRATIONS.md",
+    "source": "docs/architecture/REALTIME_AND_EXTERNAL_INTEGRATIONS.md",
     "requirement": "Logout, password reset, suspension, access expiry disconnect or block existing sockets and outbound events.",
-    "status": "NOT_STARTED",
-    "tests": [],
-    "evidence": []
+    "status": "IN_PROGRESS",
+    "tests": [
+      "tests/integration/realtime-contracts.test.js::private chat authorization, realtime origin/session guards, reconnect catch-up and notification read states",
+      "tests/integration/admin-lifecycle.test.js::admin moderation, suspension, restoration, audit and guarded order review lifecycle",
+      "tests/integration/security-contracts.test.js::email normalization, challenge lifecycle, JWT validation, CSRF/cookie flags and profile strictness",
+      "tests/integration/identity.test.js::register, verify, rotate, logout, reset and deny revoked access with real persistence"
+    ],
+    "evidence": [
+      "Logout and suspension disconnect live socket and revoke REST; session expiry periodic guard disconnects and denies REST; password change/reset revoke REST credentials. Not yet verified: live socket disconnect assertion for password-change and password-reset flows and outbound event suppression after revocation."
+    ],
+    "environment": "Local Windows, Node 26.15.1 (engines reserve 24.18.x), MongoDB Memory ReplSet 8.0.16 fixtures",
+    "testedRevision": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713 + uncommitted working tree",
+    "verifiedOn": "2026-12-27",
+    "testedCommit": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713"
   },
   {
     "id": "INT-08",
-    "source": "REALTIME_AND_EXTERNAL_INTEGRATIONS.md",
+    "source": "docs/architecture/REALTIME_AND_EXTERNAL_INTEGRATIONS.md",
     "requirement": "Outbox crash/retry creates notification once per dedupe key; intended recipient and authoritative order/listing refetch.",
-    "status": "NOT_STARTED",
-    "tests": [],
-    "evidence": []
+    "status": "IN_PROGRESS",
+    "tests": [
+      "tests/integration/realtime-contracts.test.js::private chat authorization, realtime origin/session guards, reconnect catch-up and notification read states",
+      "tests/integration/foundation.test.js::replica set migrations, rollback, outbox claim and API health",
+      "tests/integration/email-delivery.test.js::outbox email delivery uses dynamic recipients, retries transient SMTP errors and dead-letters exhausted attempts",
+      "tests/integration/commerce.test.js::moderation, discovery, protected photo, concurrent reservations and offline handoff"
+    ],
+    "evidence": [
+      "Outbox concurrent claim delivers once; duplicate notify with same eventKey creates one Notification and delivers; email handlers refetch authoritative recipients after email rename; reservation/completion notices target correct users. Not yet verified: outbox crash/lease-expiry recovery and authoritative order/listing refetch after state mutation for notice payloads."
+    ],
+    "environment": "Local Windows, Node 26.15.1 (engines reserve 24.18.x), MongoDB Memory ReplSet 8.0.16 fixtures",
+    "testedRevision": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713 + uncommitted working tree",
+    "verifiedOn": "2026-12-27",
+    "testedCommit": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713"
   },
   {
     "id": "INT-09",
-    "source": "REALTIME_AND_EXTERNAL_INTEGRATIONS.md",
+    "source": "docs/architecture/REALTIME_AND_EXTERNAL_INTEGRATIONS.md",
     "requirement": "Actual test email verification/reset, resend, expiry and temporary failure; encrypted payload, no plaintext token/log leak or bypass.",
-    "status": "NOT_STARTED",
-    "tests": [],
-    "evidence": []
+    "status": "IN_PROGRESS",
+    "tests": [
+      "tests/e2e/journeys.test.js::browser: verification, moderation, offline reservation and handoff on desktop and mobile",
+      "tests/integration/identity.test.js::register, verify, rotate, logout, reset and deny revoked access with real persistence",
+      "tests/integration/security-contracts.test.js::email normalization, challenge lifecycle, JWT validation, CSRF/cookie flags and profile strictness",
+      "tests/integration/email-delivery.test.js::outbox email delivery uses dynamic recipients, retries transient SMTP errors and dead-letters exhausted attempts",
+      "tests/unit/email.test.js"
+    ],
+    "evidence": [
+      "Injected transport delivers verification/reset/security email; browser follows verification link; resend supersedes old token, expired token rejected, reset+new verification works, transient SMTP failures retry and exhausted attempts dead-letter; outbox/email data contain no plaintext token or secret. Actual approved SMTP inbox/staging delivery is unavailable (DEP-06)."
+    ],
+    "environment": "Local Windows, Node 26.15.1 (engines reserve 24.18.x), MongoDB Memory ReplSet 8.0.16 fixtures",
+    "testedRevision": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713 + uncommitted working tree",
+    "verifiedOn": "2026-12-27",
+    "testedCommit": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713"
   },
   {
     "id": "INT-10",
-    "source": "REALTIME_AND_EXTERNAL_INTEGRATIONS.md",
+    "source": "docs/architecture/REALTIME_AND_EXTERNAL_INTEGRATIONS.md",
     "requirement": "Valid upload/preview/reorder/removal/avatar replacement; guarded revision and retained snapshot availability.",
-    "status": "NOT_STARTED",
-    "tests": [],
-    "evidence": []
+    "status": "PASS",
+    "tests": [
+      "tests/integration/media-contracts.test.js::media validation, reorder/removal, avatar replacement and retained order snapshots",
+      "tests/integration/media-recovery.test.js::lost upload response recovers once; stale attachment is cleaned without deleting referenced media",
+      "tests/e2e/journeys.test.js::browser: verification, moderation, offline reservation and handoff on desktop and mobile",
+      "tests/integration/commerce.test.js::moderation, discovery, protected photo, concurrent reservations and offline handoff"
+    ],
+    "evidence": [
+      "Valid PNG/WebP uploads normalize to WebP and preview; reorder validates exact image set and stale version 409; guarded removal hides ref and queues CLEAN_MEDIA; avatar upload/replace/clear queues cleanup and removes access; lost upload response recovers once; stale attachment abandoned; order snapshots remain readable to authorized participants/admin."
+    ],
+    "environment": "Local Windows, Node 26.15.1 (engines reserve 24.18.x), MongoDB Memory ReplSet 8.0.16 fixtures",
+    "testedRevision": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713 + uncommitted working tree",
+    "verifiedOn": "2026-12-27",
+    "testedCommit": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713"
   },
   {
     "id": "INT-11",
-    "source": "REALTIME_AND_EXTERNAL_INTEGRATIONS.md",
+    "source": "docs/architecture/REALTIME_AND_EXTERNAL_INTEGRATIONS.md",
     "requirement": "Forged MIME, SVG, oversized/huge image, unauthorized ID/URL and racing listing reservation rejected safely.",
-    "status": "NOT_STARTED",
-    "tests": [],
-    "evidence": []
+    "status": "PASS",
+    "tests": [
+      "tests/integration/media-contracts.test.js::media validation, reorder/removal, avatar replacement and retained order snapshots",
+      "tests/integration/media-recovery.test.js::lost upload response recovers once; stale attachment is cleaned without deleting referenced media",
+      "tests/unit/storage.test.js"
+    ],
+    "evidence": [
+      "Forged content, SVG, MIME mismatch, 4097-wide and 4001x4001 images rejected before storage; unauthorized/missing-key uploads 401/404/422; arbitrary media references 404; storage adapter rejects traversal/empty data; stale upload attachment race abandoned 409 and cleanup only safe orphans."
+    ],
+    "environment": "Local Windows, Node 26.15.1 (engines reserve 24.18.x), MongoDB Memory ReplSet 8.0.16 fixtures",
+    "testedRevision": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713 + uncommitted working tree",
+    "verifiedOn": "2026-12-27",
+    "testedCommit": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713"
   },
   {
     "id": "INT-12",
-    "source": "REALTIME_AND_EXTERNAL_INTEGRATIONS.md",
+    "source": "docs/architecture/REALTIME_AND_EXTERNAL_INTEGRATIONS.md",
     "requirement": "Provider upload response loss, duplicate request and worker restart recover one attachment and eligible cleanup; no arbitrary deletion.",
-    "status": "NOT_STARTED",
-    "tests": [],
-    "evidence": []
+    "status": "PASS",
+    "tests": [
+      "tests/integration/media-recovery.test.js::lost upload response recovers once; stale attachment is cleaned without deleting referenced media",
+      "tests/integration/media-contracts.test.js::media validation, reorder/removal, avatar replacement and retained order snapshots",
+      "tests/unit/storage.test.js"
+    ],
+    "evidence": [
+      "Provider store throws after acceptance: Upload stays PENDING, recovery resolves by lookup, replay attaches one image with uploads count 1; stale version recovery abandons and cleanup removes only unreferenced object while referenced snapshot/media is retained; adapter reports missing deletion clean and provider errors 503."
+    ],
+    "environment": "Local Windows, Node 26.15.1 (engines reserve 24.18.x), MongoDB Memory ReplSet 8.0.16 fixtures",
+    "testedRevision": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713 + uncommitted working tree",
+    "verifiedOn": "2026-12-27",
+    "testedCommit": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713"
   },
   {
     "id": "INT-13",
-    "source": "REALTIME_AND_EXTERNAL_INTEGRATIONS.md",
-    "requirement": "Unsigned original/derived asset denied; wrong user/order unauthorized; authorized proxy/approved expiring delivery works; logout clears client objects.",
-    "status": "NOT_STARTED",
-    "tests": [],
-    "evidence": []
+    "source": "docs/architecture/REALTIME_AND_EXTERNAL_INTEGRATIONS.md",
+    "requirement": "Direct anonymous object access denied; wrong user/order unauthorized; authorized backend media proxy works; logout clears client objects.",
+    "status": "IN_PROGRESS",
+    "tests": [
+      "tests/integration/media-contracts.test.js::media validation, reorder/removal, avatar replacement and retained order snapshots",
+      "tests/integration/commerce.test.js::moderation, discovery, protected photo, concurrent reservations and offline handoff",
+      "tests/e2e/journeys.test.js::browser: verification, moderation, offline reservation and handoff on desktop and mobile"
+    ],
+    "evidence": [
+      "Anonymous/wrong-user/unauthorized order media return 401/404; authorized buyer/seller/admin backend proxy returns WebP; catalog media only approved listings; avatar protected. Not yet verified: browser logout clearing cached object URLs/client objects and direct object access against real Supabase private bucket (DEP-06)."
+    ],
+    "environment": "Local Windows, Node 26.15.1 (engines reserve 24.18.x), MongoDB Memory ReplSet 8.0.16 fixtures",
+    "testedRevision": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713 + uncommitted working tree",
+    "verifiedOn": "2026-12-27",
+    "testedCommit": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713"
   },
   {
     "id": "INT-14",
-    "source": "REALTIME_AND_EXTERNAL_INTEGRATIONS.md",
+    "source": "docs/architecture/REALTIME_AND_EXTERNAL_INTEGRATIONS.md",
     "requirement": "Consent opt-in/out enforced for valid WhatsApp/email links, explicit user-open and no automatic send/order/payment side effect.",
-    "status": "NOT_STARTED",
-    "tests": [],
-    "evidence": []
+    "status": "IN_PROGRESS",
+    "tests": [
+      "tests/integration/marketplace-contracts.test.js::listing validation, filters, private wishlist, contact consent and guarded offline transitions",
+      "tests/e2e/journeys.test.js::browser: verification, moderation, offline reservation and handoff on desktop and mobile"
+    ],
+    "evidence": [
+      "Contact endpoint returns empty unless seller enables matching email/whatsapp consent flags, hides from self/guest, rejects enabling whatsapp without number? and creates no order/provider call/notification side effect. Not yet verified: explicit frontend WhatsApp/email link open behavior and consent UI/browser assertion; contact endpoint itself is verified."
+    ],
+    "environment": "Local Windows, Node 26.15.1 (engines reserve 24.18.x), MongoDB Memory ReplSet 8.0.16 fixtures",
+    "testedCommit": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713",
+    "testedRevision": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713 + uncommitted working tree",
+    "verifiedOn": "2026-12-27"
   },
   {
     "id": "INT-15",
-    "source": "REALTIME_AND_EXTERNAL_INTEGRATIONS.md",
+    "source": "docs/architecture/REALTIME_AND_EXTERNAL_INTEGRATIONS.md",
     "requirement": "Socket/provider outages and dead-letter recovery produce error/retry feedback, durable state and no fake successful response.",
-    "status": "NOT_STARTED",
-    "tests": [],
-    "evidence": []
+    "status": "IN_PROGRESS",
+    "tests": [
+      "tests/integration/email-delivery.test.js::outbox email delivery uses dynamic recipients, retries transient SMTP errors and dead-letters exhausted attempts",
+      "tests/integration/admin-lifecycle.test.js::test-payment failure retry, dismissal, mismatch, conflicting captures and unmatched webhook review",
+      "tests/integration/realtime-contracts.test.js::private chat authorization, realtime origin/session guards, reconnect catch-up and notification read states",
+      "tests/unit/storage.test.js",
+      "tests/integration/payment-contracts.test.js::concurrent checkout, delayed capture, retained claim, verify guards, mismatched evidence and distinct webhook events"
+    ],
+    "evidence": [
+      "SMTP transient failure retries and dead-letters; webhook provider outage retries then processes, exhausted unmatched event enters admin review; storage provider errors surface 503; socket disconnect/reconnect recovers. Not yet verified: browser outage/error/retry feedback for socket/provider failures and dead-letter operational recovery UI."
+    ],
+    "environment": "Local Windows, Node 26.15.1 (engines reserve 24.18.x), MongoDB Memory ReplSet 8.0.16 fixtures",
+    "testedRevision": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713 + uncommitted working tree",
+    "verifiedOn": "2026-12-27",
+    "testedCommit": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713"
   },
   {
     "id": "INT-16",
-    "source": "REALTIME_AND_EXTERNAL_INTEGRATIONS.md",
+    "source": "docs/architecture/REALTIME_AND_EXTERNAL_INTEGRATIONS.md",
     "requirement": "Verified test payment updates only after committed File 10 state; repeated/forged client socket signals cannot confirm order or imply live settlement.",
-    "status": "NOT_STARTED",
-    "tests": [],
-    "evidence": []
+    "status": "IN_PROGRESS",
+    "tests": [
+      "tests/integration/realtime-contracts.test.js::private chat authorization, realtime origin/session guards, reconnect catch-up and notification read states",
+      "tests/integration/payment-contracts.test.js::concurrent checkout, delayed capture, retained claim, verify guards, mismatched evidence and distinct webhook events",
+      "tests/integration/payment-contracts.test.js::cancellation and checkout close reconciliation release only after trusted provider facts",
+      "tests/integration/admin-lifecycle.test.js::test-payment failure retry, dismissal, mismatch, conflicting captures and unmatched webhook review"
+    ],
+    "evidence": [
+      "Order confirmation occurs only through server-side committed verify/webhook state; repeated verify/events are idempotent, forged/tampered signatures rejected, dismissal/close cannot confirm, and sockets expose only guarded chat/read actions. Not yet verified: explicit forged client socket payment-signal emission test against an open order."
+    ],
+    "environment": "Local Windows, Node 26.15.1 (engines reserve 24.18.x), MongoDB Memory ReplSet 8.0.16 fixtures",
+    "testedRevision": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713 + uncommitted working tree",
+    "verifiedOn": "2026-12-27",
+    "testedCommit": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713"
   },
   {
     "id": "E2E-01",
-    "source": "USER_WORKFLOWS.md",
+    "source": "docs/product/USER_WORKFLOWS.md",
     "requirement": "Register, verify, log in, logout, recover password: Verified student obtains and loses authorized access correctly; external/unverified users blocked.",
-    "status": "NOT_STARTED",
-    "tests": [],
-    "evidence": []
+    "status": "IN_PROGRESS",
+    "tests": [
+      "tests/e2e/journeys.test.js::browser: verification, moderation, offline reservation and handoff on desktop and mobile",
+      "tests/integration/identity.test.js::register, verify, rotate, logout, reset and deny revoked access with real persistence",
+      "tests/integration/security-contracts.test.js::email normalization, challenge lifecycle, JWT validation, CSRF/cookie flags and profile strictness"
+    ],
+    "evidence": [
+      "Browser registers with validation, follows injected verification email, verifies with original password and logs in; backend covers logout, refresh, reset/password change, revoked access and unverified/outside-domain denial. Not yet verified: browser logout and password-recovery UI journeys."
+    ],
+    "environment": "Local Windows, Node 26.15.1 (engines reserve 24.18.x), MongoDB Memory ReplSet 8.0.16 fixtures",
+    "testedRevision": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713 + uncommitted working tree",
+    "verifiedOn": "2026-12-27",
+    "testedCommit": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713"
   },
   {
     "id": "E2E-02",
-    "source": "USER_WORKFLOWS.md",
+    "source": "docs/product/USER_WORKFLOWS.md",
     "requirement": "Create draft, submit, reject, revise, approve and edit: Listing appears in correct states and search only when eligible; unauthorized edits blocked.",
-    "status": "NOT_STARTED",
-    "tests": [],
-    "evidence": []
+    "status": "IN_PROGRESS",
+    "tests": [
+      "tests/e2e/journeys.test.js::browser: verification, moderation, offline reservation and handoff on desktop and mobile",
+      "tests/integration/commerce.test.js::moderation, discovery, protected photo, concurrent reservations and offline handoff",
+      "tests/integration/admin-contracts.test.js::valid reviewed retained-claim completion and concurrent moderation races preserve one decision",
+      "tests/integration/admin-lifecycle.test.js::admin moderation, suspension, restoration, audit and guarded order review lifecycle",
+      "tests/integration/marketplace-contracts.test.js::listing validation, filters, private wishlist, contact consent and guarded offline transitions"
+    ],
+    "evidence": [
+      "Browser creates listing with upload, submits, admin approves and sees moderation history; backend covers reject/revise/resubmit/edit hiding, concurrent races and owner guards. Not yet verified: browser reject/revise/resubmit and edit-during-review journey."
+    ],
+    "environment": "Local Windows, Node 26.15.1 (engines reserve 24.18.x), MongoDB Memory ReplSet 8.0.16 fixtures",
+    "testedRevision": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713 + uncommitted working tree",
+    "verifiedOn": "2026-12-27",
+    "testedCommit": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713"
   },
   {
     "id": "E2E-03",
-    "source": "USER_WORKFLOWS.md",
+    "source": "docs/product/USER_WORKFLOWS.md",
     "requirement": "Search, filter, sort, paginate, wishlist and remove: Accurate discovery and persistent private wishlist; stale/unavailable items cannot be bought.",
-    "status": "NOT_STARTED",
-    "tests": [],
-    "evidence": []
+    "status": "IN_PROGRESS",
+    "tests": [
+      "tests/e2e/journeys.test.js::browser: verification, moderation, offline reservation and handoff on desktop and mobile",
+      "tests/integration/commerce.test.js::moderation, discovery, protected photo, concurrent reservations and offline handoff",
+      "tests/integration/marketplace-contracts.test.js::listing validation, filters, private wishlist, contact consent and guarded offline transitions"
+    ],
+    "evidence": [
+      "Browser searches/filters active catalog and opens listing; backend verifies condition/price/sort filters, pagination meta/errors, private wishlist idempotency/removal and unavailable redaction. Not yet verified: browser full sort/pagination/wishlist add-remove journey and stale/unavailable purchase UI."
+    ],
+    "environment": "Local Windows, Node 26.15.1 (engines reserve 24.18.x), MongoDB Memory ReplSet 8.0.16 fixtures",
+    "testedRevision": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713 + uncommitted working tree",
+    "verifiedOn": "2026-12-27",
+    "testedCommit": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713"
   },
   {
     "id": "E2E-04",
-    "source": "USER_WORKFLOWS.md",
+    "source": "docs/product/USER_WORKFLOWS.md",
     "requirement": "Concurrent reservations, retry, expiry and cancellation: Single exclusive claim; eligible listing safely available after release; no duplicate order.",
-    "status": "NOT_STARTED",
-    "tests": [],
-    "evidence": []
+    "status": "IN_PROGRESS",
+    "tests": [
+      "tests/integration/payment-recovery.test.js::reservation races, ambiguous checkout create, safe close and late capture after reassignment",
+      "tests/integration/commerce.test.js::moderation, discovery, protected photo, concurrent reservations and offline handoff",
+      "tests/integration/marketplace-contracts.test.js::listing validation, filters, private wishlist, contact consent and guarded offline transitions",
+      "tests/integration/payment-contracts.test.js::cancellation and checkout close reconciliation release only after trusted provider facts"
+    ],
+    "evidence": [
+      "Backend two-buyer races yield single 201 claim; replay/altered/stale/self-purchase and expiry/cancel release rules verified. Not yet verified: two separate browser contexts racing reservation and losing-buyer UI refresh/expiry journey."
+    ],
+    "environment": "Local Windows, Node 26.15.1 (engines reserve 24.18.x), MongoDB Memory ReplSet 8.0.16 fixtures",
+    "testedRevision": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713 + uncommitted working tree",
+    "verifiedOn": "2026-12-27",
+    "testedCommit": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713"
   },
   {
     "id": "E2E-05",
-    "source": "USER_WORKFLOWS.md",
+    "source": "docs/product/USER_WORKFLOWS.md",
     "requirement": "Valid test checkout and handoff: Verified test payment, one confirmed order, both handoff acknowledgments and listing SOLD.",
-    "status": "NOT_STARTED",
-    "tests": [],
-    "evidence": []
+    "status": "IN_PROGRESS",
+    "tests": [
+      "tests/e2e/journeys.test.js::browser: verification, moderation, offline reservation and handoff on desktop and mobile",
+      "tests/integration/commerce.test.js::moderation, discovery, protected photo, concurrent reservations and offline handoff",
+      "tests/integration/payment-contracts.test.js::concurrent checkout, delayed capture, retained claim, verify guards, mismatched evidence and distinct webhook events",
+      "tests/integration/admin-lifecycle.test.js::test-payment failure retry, dismissal, mismatch, conflicting captures and unmatched webhook review",
+      "tests/integration/marketplace-contracts.test.js::listing validation, filters, private wishlist, contact consent and guarded offline transitions"
+    ],
+    "evidence": [
+      "Browser completes offline reservation/handoff to COMPLETED with SOLD listing; backend verifies test checkout signature/captured confirmation, retained claim and handoff. Not yet verified: browser online TEST checkout and both-handoff completion journey."
+    ],
+    "environment": "Local Windows, Node 26.15.1 (engines reserve 24.18.x), MongoDB Memory ReplSet 8.0.16 fixtures",
+    "testedRevision": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713 + uncommitted working tree",
+    "verifiedOn": "2026-12-27",
+    "testedCommit": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713"
   },
   {
     "id": "E2E-06",
-    "source": "USER_WORKFLOWS.md",
+    "source": "docs/product/USER_WORKFLOWS.md",
     "requirement": "Failed, dismissed, delayed, duplicated or invalid-signature payment: No false success or duplicate transition; retry/reconciliation/review works and late success cannot steal a reallocated item.",
-    "status": "NOT_STARTED",
-    "tests": [],
-    "evidence": []
+    "status": "IN_PROGRESS",
+    "tests": [
+      "tests/integration/payment-contracts.test.js::concurrent checkout, delayed capture, retained claim, verify guards, mismatched evidence and distinct webhook events",
+      "tests/integration/payment-contracts.test.js::cancellation and checkout close reconciliation release only after trusted provider facts",
+      "tests/integration/admin-lifecycle.test.js::test-payment failure retry, dismissal, mismatch, conflicting captures and unmatched webhook review",
+      "tests/integration/payment-recovery.test.js::reservation races, ambiguous checkout create, safe close and late capture after reassignment"
+    ],
+    "evidence": [
+      "Backend covers failed attempt retry, dismissal/client failure, delayed capture, duplicate/distinct webhook, invalid signature, close/reconciliation review and late success after release. Not yet verified: browser online test payment failure/dismiss/delayed/review UI journey."
+    ],
+    "environment": "Local Windows, Node 26.15.1 (engines reserve 24.18.x), MongoDB Memory ReplSet 8.0.16 fixtures",
+    "testedRevision": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713 + uncommitted working tree",
+    "verifiedOn": "2026-12-27",
+    "testedCommit": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713"
   },
   {
     "id": "E2E-07",
-    "source": "USER_WORKFLOWS.md",
+    "source": "docs/product/USER_WORKFLOWS.md",
     "requirement": "Offline arrangement, direct-payment acknowledgments and handoff: No online-charge API invocation; separate acknowledgment and completion records.",
     "status": "PASS",
-    "testedCommit": "337f4f6e43665c1f367fbc3d0fdee26b24bfb5a2",
-    "environment": "Windows loopback, Chromium, MongoDB 8.0.16 replica set; fixture media and controlled verification inbox",
-    "implementation": ["client/src/Marketplace.jsx", "server/src/modules/orders/service.js"],
-    "tests": ["tests/e2e/journeys.test.js", "tests/integration/commerce.test.js"],
-    "evidence": ["Both students performed payment and handoff acknowledgments. Browser showed COMPLETED; database contained a completed order for 12525 paise. Integration asserted SOLD, OFFLINE_ACKNOWLEDGED, released claim and zero provider creates."]
+    "testedCommit": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713",
+    "environment": "Local Windows, Node 26.15.1 (engines reserve 24.18.x), MongoDB Memory ReplSet 8.0.16 fixtures",
+    "implementation": [
+      "client/src/Marketplace.jsx",
+      "server/src/modules/orders/service.js"
+    ],
+    "tests": [
+      "tests/e2e/journeys.test.js::browser: verification, moderation, offline reservation and handoff on desktop and mobile",
+      "tests/integration/commerce.test.js::moderation, discovery, protected photo, concurrent reservations and offline handoff",
+      "tests/integration/marketplace-contracts.test.js::listing validation, filters, private wishlist, contact consent and guarded offline transitions"
+    ],
+    "evidence": [
+      "Browser seller arrangement, buyer payment report, seller acknowledgment and both handoff actions complete order COMPLETED with database amountMinor 12525 and seller completed link; integration asserts SOLD, OFFLINE_ACKNOWLEDGED, released claim, correct actor attribution, guarded duplicates and zero provider creates."
+    ],
+    "testedRevision": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713 + uncommitted working tree",
+    "verifiedOn": "2026-12-27"
   },
   {
     "id": "E2E-08",
-    "source": "USER_WORKFLOWS.md",
+    "source": "docs/product/USER_WORKFLOWS.md",
     "requirement": "Realtime chat, reconnect, external contact and notifications: Persistent private messages, missed-event recovery, unread state and consent-based contact.",
-    "status": "NOT_STARTED",
-    "tests": [],
-    "evidence": []
+    "status": "IN_PROGRESS",
+    "tests": [
+      "tests/e2e/journeys.test.js::browser: verification, moderation, offline reservation and handoff on desktop and mobile",
+      "tests/integration/commerce.test.js::moderation, discovery, protected photo, concurrent reservations and offline handoff",
+      "tests/integration/realtime-contracts.test.js::private chat authorization, realtime origin/session guards, reconnect catch-up and notification read states",
+      "tests/integration/marketplace-contracts.test.js::listing validation, filters, private wishlist, contact consent and guarded offline transitions"
+    ],
+    "evidence": [
+      "Browser marks notifications read/unread filter while backend verifies private chat REST/Socket, reconnect catch-up, unread states and consent-based contact fields. Not yet verified: browser realtime chat send/reconnect/unread and external contact link journey."
+    ],
+    "environment": "Local Windows, Node 26.15.1 (engines reserve 24.18.x), MongoDB Memory ReplSet 8.0.16 fixtures",
+    "testedRevision": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713 + uncommitted working tree",
+    "verifiedOn": "2026-12-27",
+    "testedCommit": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713"
   },
   {
     "id": "E2E-09",
-    "source": "USER_WORKFLOWS.md",
+    "source": "docs/product/USER_WORKFLOWS.md",
     "requirement": "Report, moderate listing, suspend user, review transaction: Audit trail and appropriate notices; access revoked and linked orders handled coherently.",
-    "status": "NOT_STARTED",
-    "tests": [],
-    "evidence": []
+    "status": "IN_PROGRESS",
+    "tests": [
+      "tests/e2e/journeys.test.js::browser: verification, moderation, offline reservation and handoff on desktop and mobile",
+      "tests/integration/admin-contracts.test.js::report lifecycle, evidence authorization, idempotent admin decisions and admin session revocation",
+      "tests/integration/admin-lifecycle.test.js::admin moderation, suspension, restoration, audit and guarded order review lifecycle",
+      "tests/integration/admin-lifecycle.test.js::test-payment failure retry, dismissal, mismatch, conflicting captures and unmatched webhook review",
+      "tests/integration/commerce.test.js::moderation, discovery, protected photo, concurrent reservations and offline handoff"
+    ],
+    "evidence": [
+      "Browser submits listing report, admin filters report and views evidence; backend covers moderation remove/suspend/restore with revocation, audit trail, order review/reconciliation and notices. Not yet verified: browser full report/moderation/suspension/transaction-review journey."
+    ],
+    "environment": "Local Windows, Node 26.15.1 (engines reserve 24.18.x), MongoDB Memory ReplSet 8.0.16 fixtures",
+    "testedRevision": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713 + uncommitted working tree",
+    "verifiedOn": "2026-12-27",
+    "testedCommit": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713"
   },
   {
     "id": "E2E-10",
-    "source": "USER_WORKFLOWS.md",
+    "source": "docs/product/USER_WORKFLOWS.md",
     "requirement": "Cross-account access and role escalation attempts: Unauthorized direct API and socket operations are denied; public registration cannot grant admin.",
-    "status": "NOT_STARTED",
-    "tests": [],
-    "evidence": []
+    "status": "PASS",
+    "tests": [
+      "tests/integration/security-contracts.test.js::email normalization, challenge lifecycle, JWT validation, CSRF/cookie flags and profile strictness",
+      "tests/integration/realtime-contracts.test.js::private chat authorization, realtime origin/session guards, reconnect catch-up and notification read states",
+      "tests/integration/admin-contracts.test.js::report lifecycle, evidence authorization, idempotent admin decisions and admin session revocation",
+      "tests/integration/admin-lifecycle.test.js::admin moderation, suspension, restoration, audit and guarded order review lifecycle",
+      "tests/integration/identity.test.js::register, verify, rotate, logout, reset and deny revoked access with real persistence",
+      "tests/integration/commerce.test.js::moderation, discovery, protected photo, concurrent reservations and offline handoff"
+    ],
+    "evidence": [
+      "Direct cross-account API and socket access denied 404/403/NOT_FOUND across orders, wishlist, conversations, messages, reports, notifications and media; public registration/PATCH cannot assign admin role/status; suspended/revoked sessions blocked; evidence projections minimal."
+    ],
+    "environment": "Local Windows, Node 26.15.1 (engines reserve 24.18.x), MongoDB Memory ReplSet 8.0.16 fixtures",
+    "testedRevision": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713 + uncommitted working tree",
+    "verifiedOn": "2026-12-27",
+    "testedCommit": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713"
   },
   {
     "id": "E2E-11",
-    "source": "USER_WORKFLOWS.md",
+    "source": "docs/product/USER_WORKFLOWS.md",
     "requirement": "Refresh/click twice/network interruption during critical actions: Durable state recovers; no duplicate reservations, payments, messages or notifications.",
-    "status": "NOT_STARTED",
-    "tests": [],
-    "evidence": []
+    "status": "IN_PROGRESS",
+    "tests": [
+      "tests/integration/admin-contracts.test.js::report lifecycle, evidence authorization, idempotent admin decisions and admin session revocation",
+      "tests/integration/admin-contracts.test.js::valid reviewed retained-claim completion and concurrent moderation races preserve one decision",
+      "tests/integration/payment-contracts.test.js::concurrent checkout, delayed capture, retained claim, verify guards, mismatched evidence and distinct webhook events",
+      "tests/integration/payment-contracts.test.js::cancellation and checkout close reconciliation release only after trusted provider facts",
+      "tests/integration/payment-recovery.test.js::reservation races, ambiguous checkout create, safe close and late capture after reassignment",
+      "tests/integration/media-recovery.test.js::lost upload response recovers once; stale attachment is cleaned without deleting referenced media",
+      "tests/integration/realtime-contracts.test.js::private chat authorization, realtime origin/session guards, reconnect catch-up and notification read states",
+      "tests/integration/marketplace-contracts.test.js::listing validation, filters, private wishlist, contact consent and guarded offline transitions",
+      "tests/integration/security-contracts.test.js::email normalization, challenge lifecycle, JWT validation, CSRF/cookie flags and profile strictness"
+    ],
+    "evidence": [
+      "Backend idempotency/guarded replay covers duplicate admin decisions, reservations, checkout, verify/webhook, offline transitions, uploads, messages and notifications. Not yet verified: browser refresh/click-twice/network-interruption UI recovery journeys for critical actions."
+    ],
+    "environment": "Local Windows, Node 26.15.1 (engines reserve 24.18.x), MongoDB Memory ReplSet 8.0.16 fixtures",
+    "testedRevision": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713 + uncommitted working tree",
+    "verifiedOn": "2026-12-27",
+    "testedCommit": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713"
   },
   {
     "id": "E2E-12",
-    "source": "USER_WORKFLOWS.md",
+    "source": "docs/product/USER_WORKFLOWS.md",
     "requirement": "Test-mode configuration and analytics: Live payment activation unavailable; simulated totals clearly labeled; admin metrics match database state.",
-    "status": "NOT_STARTED",
-    "tests": [],
-    "evidence": []
+    "status": "IN_PROGRESS",
+    "tests": [
+      "tests/unit/payment.test.js",
+      "tests/unit/config.test.js",
+      "tests/integration/admin-contracts.test.js::admin dashboard analytics timezone windows, empty ranges and transaction totals",
+      "tests/integration/commerce.test.js::moderation, discovery, protected photo, concurrent reservations and offline handoff",
+      "tests/e2e/journeys.test.js::browser: verification, moderation, offline reservation and handoff on desktop and mobile",
+      "tests/integration/payment-contracts.test.js::concurrent checkout, delayed capture, retained claim, verify guards, mismatched evidence and distinct webhook events"
+    ],
+    "evidence": [
+      "Config/API reject live payment and label TEST mode; analytics separates TEST and offline totals with timezone/empty buckets; browser exercises offline/test-mode option label. Not yet verified: browser online test-checkout labeling/outcome and browser admin dashboard date-filter/auth states."
+    ],
+    "environment": "Local Windows, Node 26.15.1 (engines reserve 24.18.x), MongoDB Memory ReplSet 8.0.16 fixtures",
+    "testedRevision": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713 + uncommitted working tree",
+    "verifiedOn": "2026-12-27",
+    "testedCommit": "9488d230dc0b6c80fa78c7fb6c7bbf38ceb1c713"
   }
 ]

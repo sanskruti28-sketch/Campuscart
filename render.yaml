@@ -1,0 +1,61 @@
+# Render Blueprint for the closed-test staging API (single Node web service).
+# Keep exactly one instance: background workers and Socket.IO are in-process.
+# After creating the service, set the real values for every sync:false variable.
+services:
+  - type: web
+    name: campus-cart-api
+    runtime: node
+    buildCommand: npm ci --omit=dev --workspace server
+    startCommand: node server/src/server.js
+    healthCheckPath: /api/v1/health/ready
+    envVars:
+      - key: NODE_VERSION
+        value: 24.18.0
+      - key: NODE_ENV
+        value: production
+      - key: APP_ENV
+        value: staging
+      - key: PAYMENT_MODE
+        value: TEST
+      - key: ADMIN_ACCESS_POLICY
+        value: closed_test
+      - key: MONGODB_DB_NAME
+        value: campuscart_staging
+      - key: COLLEGE_EMAIL_DOMAINS
+        value: tcetmumbai.in
+      - key: APP_ORIGIN
+        sync: false
+      - key: MONGODB_URI
+        sync: false
+      - key: JWT_ACCESS_SECRET
+        sync: false
+      - key: JWT_REFRESH_SECRET
+        sync: false
+      - key: AUTH_OUTBOX_ENCRYPTION_KEY
+        sync: false
+      - key: SMTP_HOST
+        sync: false
+      - key: SMTP_PORT
+        sync: false
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASSWORD
+        sync: false
+      - key: SMTP_FROM
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_ANON_KEY
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: RAZORPAY_TEST_KEY_ID
+        sync: false
+      - key: RAZORPAY_TEST_KEY_SECRET
+        sync: false
+      - key: RAZORPAY_TEST_WEBHOOK_SECRET
+        sync: false
+      - key: RAZORPAY_TEST_ACCOUNT_ID
+        sync: false
+      - key: ONLINE_TEST_MAX_AMOUNT_MINOR
+        sync: false

@@ -12,5 +12,3 @@
 !client/src/
 !client/src/**
 !client/vite.config.js
-!deploy/
-!deploy/nginx.conf

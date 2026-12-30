@@ -1,5 +1,4 @@
 import sharp from 'sharp';
-import { v2 as cloudinary } from 'cloudinary';
 import { createHash } from 'node:crypto';
 import mongoose, { Schema } from 'mongoose';
 import { denied } from '../auth/service.js';
@@ -8,7 +7,7 @@ import { currentListing, editable, revise, missing, conflict } from './service.j
 import { User, self } from '../auth/models.js';
 import { Order } from '../orders/models.js';
 import { Report } from '../admin/models.js';
-import { enqueue } from '../../outbox.js';
+import { enqueue } from '../../lib/outbox.js';
 const uploadSchema = new Schema(
   {
     actorId: Schema.Types.ObjectId,
@@ -19,75 +18,14 @@ const uploadSchema = new Schema(
     state: String,
     target: String,
     expectedVersion: Number,
+    width: Number,
+    height: Number,
   },
-  { timestamps: true },
+  { timestamps: true, strict: 'throw' },
 );
 uploadSchema.index({ actorId: 1, key: 1 }, { unique: true });
+uploadSchema.index({ state: 1, updatedAt: 1 });
 export const Upload = mongoose.model('UploadOperation', uploadSchema);
-export function cloudAdapter(env) {
-  if (!env.CLOUDINARY_CLOUD_NAME || !env.CLOUDINARY_API_SECRET || !env.CLOUDINARY_API_KEY) return null;
-  cloudinary.config({
-    cloud_name: env.CLOUDINARY_CLOUD_NAME,
-    api_key: env.CLOUDINARY_API_KEY,
-    api_secret: env.CLOUDINARY_API_SECRET,
-    secure: true,
-  });
-  return {
-    async store(publicId, bytes) {
-      const options = {
-        type: 'authenticated',
-        resource_type: 'image',
-        public_id: publicId,
-        overwrite: false,
-        timeout: 15000,
-      };
-      return new Promise((resolve, reject) =>
-        cloudinary.uploader
-          .upload_stream(options, (err, result) => (err ? reject(err) : resolve(result)))
-          .end(bytes),
-      );
-    },
-    async lookup(publicId) {
-      try {
-        return await cloudinary.api.resource(publicId, { type: 'authenticated', resource_type: 'image' });
-      } catch (err) {
-        if (err.http_code === 404) return null;
-        throw err;
-      }
-    },
-    async remove(publicId) {
-      const r = await cloudinary.uploader.destroy(publicId, {
-        type: 'authenticated',
-        resource_type: 'image',
-        invalidate: true,
-      });
-      if (!['ok', 'not found'].includes(r.result)) throw Error('Media cleanup pending');
-    },
-    async read(image, size) {
-      const url = cloudinary.url(image.publicId, {
-        type: 'authenticated',
-        resource_type: 'image',
-        version: image.version,
-        format: image.format,
-        secure: true,
-        sign_url: true,
-        transformation: [{ width: size === 'thumbnail' ? 320 : 1280, crop: 'limit' }],
-      });
-      if (new URL(url).hostname !== 'res.cloudinary.com') throw Error('Unexpected upstream host');
-      const response = await fetch(url, { redirect: 'error', signal: AbortSignal.timeout(10000) });
-      if (!response.ok || !response.headers.get('content-type')?.startsWith('image/'))
-        throw Error('Media unavailable');
-      let length = 0;
-      const chunks = [];
-      for await (const chunk of response.body) {
-        length += chunk.length;
-        if (length > 5242880) throw Error('Oversized response');
-        chunks.push(chunk);
-      }
-      return Buffer.concat(chunks);
-    },
-  };
-}
 async function validateImage(file) {
   try {
     const decoder = sharp(file.buffer, { limitInputPixels: 16000000, failOn: 'warning' });
@@ -100,18 +38,27 @@ async function validateImage(file) {
       (meta.pages ?? 1) > 1
     )
       throw Error();
-    return await decoder.rotate().webp({ quality: 85 }).toBuffer();
+    const { data, info } = await decoder.rotate().webp({ quality: 85 }).toBuffer({ resolveWithObject: true });
+    if (!data.length || data.length > 5242880 || info.width > 4096 || info.height > 4096) throw Error();
+    return { bytes: data, width: info.width, height: info.height };
   } catch {
     throw denied(422, 'INVALID_IMAGE', 'Select a valid JPEG, PNG or WebP image up to 4096 pixels per side.');
   }
 }
 async function attachResult(op, result) {
+  const width = result?.width ?? op.width,
+    height = result?.height ?? op.height;
   if (
-    result.public_id !== op.publicId ||
-    result.type !== 'authenticated' ||
-    result.resource_type !== 'image' ||
+    !result ||
+    result.path !== op.publicId ||
     result.format !== 'webp' ||
-    !result.asset_id
+    !result.id ||
+    !Number.isSafeInteger(width) ||
+    width < 1 ||
+    width > 4096 ||
+    !Number.isSafeInteger(height) ||
+    height < 1 ||
+    height > 4096
   )
     throw denied(503, 'MEDIA_UNAVAILABLE', 'Upload could not be confirmed.');
   return mongoose.connection.transaction(async (session) => {
@@ -131,11 +78,15 @@ async function attachResult(op, result) {
     if (current.state !== 'PENDING') throw conflict();
     const metadata = {
       publicId: op.publicId,
-      assetId: result.asset_id,
-      version: result.version,
-      width: result.width,
-      height: result.height,
+      assetId: result.id,
+      ...(result.version != null && { version: String(result.version) }),
+      width,
+      height,
       format: 'webp',
+      secureUrl:
+        op.target === 'AVATAR'
+          ? `/api/v1/media/users/${account.id}/avatar`
+          : `/api/v1/media/listings/${fresh.id}/images/${Buffer.from(op.publicId).toString('base64url')}`,
     };
     if (op.target === 'AVATAR') {
       if (account.avatarVersion !== op.expectedVersion) throw conflict();
@@ -188,7 +139,7 @@ export async function attach(actor, id, key, version, file, provider) {
     editable(item, version);
     if (item.images.length >= 5) throw denied(422, 'IMAGE_LIMIT', 'A listing can have up to five images.');
   }
-  const bytes = await validateImage(file);
+  const image = await validateImage(file);
   const op =
     prior ??
     (await Upload.findOneAndUpdate(
@@ -199,15 +150,18 @@ export async function attach(actor, id, key, version, file, provider) {
           expectedVersion: id ? version : actor.avatarVersion,
           listingId: id,
           digest,
-          publicId: `campuscart/${new mongoose.Types.ObjectId()}`,
+          publicId: `users/${actor.id}/${new mongoose.Types.ObjectId()}`,
           state: 'PENDING',
+          width: image.width,
+          height: image.height,
         },
       },
       { upsert: true, returnDocument: 'after' },
     ));
   if (op.digest !== digest || op.state === 'ABANDONED') throw conflict();
   const existing = prior && provider.lookup ? await provider.lookup(op.publicId) : null;
-  return finish(op, existing ?? (await provider.store(op.publicId, bytes)));
+  const result = existing ?? (await provider.store(op.publicId, image.bytes));
+  return finish(op, { ...result, width: op.width ?? image.width, height: op.height ?? image.height });
 }
 export async function recoverUpload(provider) {
   const op = await Upload.findOneAndUpdate(

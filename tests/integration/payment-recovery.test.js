@@ -26,7 +26,7 @@ test('reservation races, ambiguous checkout create, safe close and late capture 
     users.push(
       await User.create({
         name,
-        email: `${randomUUID()}@campus-cart.test`,
+        email: `${randomUUID()}@tcetmumbai.in`,
         role: 'student',
         status: 'ACTIVE',
         emailVerifiedAt: new Date(),
@@ -96,6 +96,9 @@ test('reservation races, ambiguous checkout create, safe close and late capture 
   await expireOne(id);
   assert.equal((await Order.findById(id)).holdsClaim, true);
   await Checkout.updateOne({ orderId: id }, { nextCheckAt: new Date(0) });
+  await paymentTick(provider, 0);
+  assert.equal((await Order.findById(id)).status, 'EXPIRED');
+  await expireOne(id);
   await paymentTick(provider, 0);
   assert.equal((await Order.findById(id)).status, 'EXPIRED');
   const fresh = await claim(item, other);

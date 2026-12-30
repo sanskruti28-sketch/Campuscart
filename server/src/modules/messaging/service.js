@@ -6,7 +6,7 @@ import { Listing } from '../listings/models.js';
 import { Order } from '../orders/models.js';
 import { currentListing, missing, conflict } from '../listings/service.js';
 import { denied } from '../auth/service.js';
-import { enqueue } from '../../outbox.js';
+import { enqueue } from '../../lib/outbox.js';
 export const objectId = z.string().regex(/^[a-f0-9]{24}$/);
 export function parse(schema, input) {
   const r = schema.safeParse(input);
@@ -63,23 +63,61 @@ export function messageDTO(m) {
     createdAt: m.createdAt,
   };
 }
-export async function conversationDTO(c, user) {
-  const other = await User.findById(c.participantIds.find((p) => !p.equals(user._id))).select('name');
-  const unreadCount = await Message.countDocuments({
-    conversationId: c.id,
-    senderId: { $ne: user.id },
-    status: 'VISIBLE',
-    sequence: { $gt: c.readCursors.get(user.id) ?? 0 },
-  });
+function formatConversation(c, user, { otherMap, unreadMap, latestMap }) {
+  const otherId = String(c.participantIds.find((p) => !p.equals(user._id)));
+  const latest = latestMap.get(c.id);
   return {
     id: c.id,
     listingId: c.listingId,
     orderId: c.orderId,
     lastSequence: c.lastSequence,
     lastMessageAt: c.lastMessageAt,
-    otherParticipant: { id: other?.id, name: other?.name },
-    unreadCount,
+    lastMessagePreview: latest
+      ? {
+          senderId: latest.senderId,
+          sequence: latest.sequence,
+          body: latest.status === 'VISIBLE' ? latest.body : 'Message removed',
+          createdAt: latest.createdAt,
+        }
+      : null,
+    otherParticipant: { id: otherId, name: otherMap.get(otherId) },
+    unreadCount: unreadMap.get(c.id) ?? 0,
   };
+}
+export async function conversationDTOs(rows, user) {
+  if (!rows.length) return [];
+  const otherIds = [...new Set(rows.map((c) => String(c.participantIds.find((p) => !p.equals(user._id)))))];
+  const convIds = rows.map((c) => c._id);
+  const cursorByConv = new Map(rows.map((c) => [c.id, c.readCursors.get(user.id) ?? 0]));
+  const [others, latestRows, unreadRows] = await Promise.all([
+    User.find({ _id: { $in: otherIds } }).select('name'),
+    Message.aggregate([
+      { $match: { conversationId: { $in: convIds } } },
+      { $sort: { sequence: -1 } },
+      { $group: { _id: '$conversationId', doc: { $first: '$$ROOT' } } },
+    ]),
+    Message.aggregate([
+      {
+        $match: {
+          conversationId: { $in: convIds },
+          senderId: { $ne: user._id },
+          status: 'VISIBLE',
+        },
+      },
+      { $project: { conversationId: 1, sequence: 1 } },
+    ]),
+  ]);
+  const otherMap = new Map(others.map((o) => [o.id, o.name]));
+  const latestMap = new Map(latestRows.map((r) => [String(r._id), r.doc]));
+  const unreadMap = new Map();
+  for (const m of unreadRows) {
+    const cid = String(m.conversationId);
+    if (m.sequence > (cursorByConv.get(cid) ?? 0)) unreadMap.set(cid, (unreadMap.get(cid) ?? 0) + 1);
+  }
+  return rows.map((c) => formatConversation(c, user, { otherMap, unreadMap, latestMap }));
+}
+export async function conversationDTO(c, user) {
+  return (await conversationDTOs([c], user))[0];
 }
 export async function sendMessage(user, id, input) {
   const { clientMessageId, body } = parse(
@@ -121,6 +159,7 @@ export async function sendMessage(user, id, input) {
       type: 'NEW_MESSAGE',
       messageId: m.id,
       title: 'New campus message',
+      body: 'Another student sent you a message. Open the conversation to read it.',
     });
     return { message: messageDTO(m), replayed: false };
   });

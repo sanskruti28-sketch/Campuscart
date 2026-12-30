@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import express from 'express';
@@ -15,7 +15,7 @@ import { identityService } from '../../server/src/modules/auth/service.js';
 import { User } from '../../server/src/modules/auth/models.js';
 import { createApp } from '../../server/src/app.js';
 import { realtime } from '../../server/src/modules/messaging/routes.js';
-import { dispatchOne } from '../../server/src/outbox.js';
+import { dispatchOne } from '../../server/src/lib/outbox.js';
 import { Order } from '../../server/src/modules/orders/models.js';
 
 test('browser: verification, moderation, offline reservation and handoff on desktop and mobile', async (t) => {
@@ -36,10 +36,9 @@ test('browser: verification, moderation, offline reservation and handoff on desk
   const origin = `http://127.0.0.1:${server.address().port}`;
   const config = {
     origin,
-    domains: ['campus-cart.test'],
+    domains: ['tcetmumbai.in'],
     keys: { access: randomBytes(32), refresh: randomBytes(32) },
     outboxKey: randomBytes(32),
-    cursorKey: randomBytes(32),
   };
   const identity = identityService(config),
     images = new Map(),
@@ -51,16 +50,7 @@ test('browser: verification, moderation, offline reservation and handoff on desk
     media: {
       store: async (id, bytes) => {
         images.set(id, bytes);
-        return {
-          asset_id: id,
-          public_id: id,
-          resource_type: 'image',
-          type: 'authenticated',
-          format: 'webp',
-          width: 16,
-          height: 16,
-          version: 1,
-        };
+        return { path: id, id: randomUUID(), format: 'webp', version: '1' };
       },
       read: async (image) => images.get(image.publicId),
     },
@@ -94,7 +84,7 @@ test('browser: verification, moderation, offline reservation and handoff on desk
     ['Buyer', 'student'],
   ])
     await User.create({
-      email: `${name.toLowerCase()}@campus-cart.test`,
+      email: `${name.toLowerCase()}@tcetmumbai.in`,
       name,
       role,
       status: 'ACTIVE',
@@ -116,10 +106,18 @@ test('browser: verification, moderation, offline reservation and handoff on desk
     accessibility.violations.map((v) => v.id),
     [],
   );
-  const email = 'seller@campus-cart.test';
-  await expect(page.getByText('Accepted email domains: @campus-cart.test')).toBeVisible();
-  await expect(page.getByRole('button', {name:'Show password'})).toHaveCount(0);
-  const passwordField = page.getByLabel('Password', {exact:true});
+  const email = 'seller@tcetmumbai.in';
+  await expect(page.getByText('Accepted email domains: @tcetmumbai.in')).toBeVisible();
+  const passwordField = page.getByLabel('Password', { exact: true });
+  await expect(page.getByRole('button', { name: 'Show password' })).toBeVisible();
+  await page.getByRole('button', { name: 'Show password' }).click();
+  await expect(passwordField).toHaveAttribute('type', 'text');
+  await expect(page.getByRole('button', { name: 'Hide password' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await page.getByRole('button', { name: 'Hide password' }).click();
+  await expect(passwordField).toHaveAttribute('type', 'password');
   await passwordField.fill('lowercase123');
   assert.ok(await passwordField.evaluate(input => input.validity.patternMismatch));
   await passwordField.fill('Q7#abcde');
@@ -144,9 +142,16 @@ test('browser: verification, moderation, offline reservation and handoff on desk
     await expect(p.getByRole('heading', { name: 'Profile and contact preferences' })).toBeVisible();
   }
   await login(page, email);
+  assert.deepEqual(
+    await page.evaluate(() => ({
+      local: localStorage.length,
+      session: sessionStorage.length,
+    })),
+    { local: 0, session: 0 },
+  );
   await page.goto(`${origin}/sell`);
-  await page.getByLabel('Title', { exact: true }).fill('Campus calculus');
-  await page.getByLabel('Description').fill('Synthetic test book');
+  await page.getByLabel('Title', { exact: true }).fill('Campus calculus <img src=x onerror=window.__xss=1>');
+  await page.getByLabel('Description').fill('Synthetic test book <script>window.__xss=2</script>');
   await page.getByLabel('Category').selectOption({ label: 'Books' });
   await page.getByLabel('Condition').selectOption('GOOD');
   await page.getByLabel('Price (INR)').fill('125.25');
@@ -160,26 +165,32 @@ test('browser: verification, moderation, offline reservation and handoff on desk
       .toBuffer(),
   });
   await page.getByRole('button', { name: 'Upload photo' }).click();
-  await expect(page.getByRole('img', { name: 'Campus calculus' })).toBeVisible();
+  await expect(page.getByRole('img', { name: /Campus calculus/ })).toBeVisible();
   await page.getByRole('button', { name: 'Submit for moderation' }).click();
-  await expect(page.getByText(/PENDING_REVIEW/)).toBeVisible();
+  await expect(page.getByText('Pending review', { exact: true })).toBeVisible();
   const admin = await browser.newPage();
-  await login(admin, 'reviewer@campus-cart.test');
+  await login(admin, 'reviewer@tcetmumbai.in');
+  await admin.getByRole('link', { name: 'Dashboard' }).click();
+  await expect(admin.getByRole('heading', { name: 'Marketplace analytics' })).toBeVisible();
   await admin.getByRole('link', { name: 'Review listings' }).click();
-  await admin.getByRole('link', { name: 'Campus calculus' }).click();
-  admin.on('dialog', (dialog) => dialog.accept());
+  await admin.getByRole('link', { name: /Campus calculus/ }).click();
   await admin.getByRole('button', { name: 'approve', exact: true }).click();
-  await expect(admin.getByText(/ACTIVE ·/)).toBeVisible();
+  await admin.getByRole('dialog').getByRole('button', { name: 'Approve', exact: true }).click();
+  await expect(admin.getByText('Active', { exact: true })).toBeVisible();
+  await expect(admin.getByRole('region', { name: 'Moderation history' })).toContainText('APPROVE');
   const buyer = await browser.newPage({ viewport: { width: 375, height: 800 } });
   await buyer.goto(origin);
   await buyer.getByRole('link', { name: 'Browse products' }).click();
   await buyer.getByLabel('Search').fill('calculus');
   await buyer.getByRole('button', {name:'Apply filters'}).click();
-  await buyer.getByRole('link', { name: 'Campus calculus' }).click();
-  await expect(buyer.getByRole('img',{name:'Campus calculus'})).toBeVisible();
+  await expect(buyer.getByRole('list', { name: 'Active filters' })).toContainText('Search: calculus');
+  await buyer.getByRole('link', { name: /Campus calculus/ }).click();
+  await expect(buyer.getByRole('img',{name:/Campus calculus/})).toBeVisible();
+  assert.equal(await buyer.evaluate(() => window.__xss), undefined);
+  await expect(buyer.getByText(/<script>window\.__xss=2<\/script>/)).toBeVisible();
   await expect(buyer.getByRole('button',{name:/Reserve for/})).toHaveCount(0);
   await buyer.getByRole('link',{name:'Log in to buy or contact the seller'}).click();
-  await buyer.getByLabel('College email').fill('buyer@campus-cart.test');
+  await buyer.getByLabel('College email').fill('buyer@tcetmumbai.in');
   await buyer.getByLabel('Password',{exact:true}).fill(password);
   await buyer.getByRole('button',{name:'Log in',exact:true}).click();
   const report = buyer
@@ -189,12 +200,15 @@ test('browser: verification, moderation, offline reservation and handoff on desk
   await report.getByLabel('Details').fill('Please review the fixture listing description.');
   await report.getByRole('button', { name: 'Submit report' }).click();
   await expect(report.getByRole('status')).toContainText('Report submitted');
+  await admin.goto(`${origin}/admin/reports`);
+  await admin.getByLabel('Target type').selectOption('LISTING');
+  await admin.getByRole('button', { name: 'Apply filters' }).click();
+  await expect(admin.getByText(/Target: LISTING/)).toBeVisible();
+  await expect(admin.getByRole('img', { name: 'Report evidence image' })).toBeVisible();
   await buyer.getByRole('button', { name: /Reserve for/ }).click();
-  await expect(buyer.getByText(/Order: RESERVED/)).toBeVisible();
+  await expect(buyer.getByText(/Order:\s*RESERVED/)).toBeVisible();
   await page.goto(`${origin}/orders/selling`);
-  await page.getByRole('link', { name: 'Campus calculus' }).click();
-  page.on('dialog', (d) => d.accept());
-  buyer.on('dialog', (d) => d.accept());
+  await page.getByRole('link', { name: /Campus calculus/ }).click();
   for (const [p, action] of [
     [page, 'confirm arrangement'],
     [buyer, 'report payment'],
@@ -204,10 +218,13 @@ test('browser: verification, moderation, offline reservation and handoff on desk
   ]) {
     await p.getByRole('button', { name: 'Refresh status' }).click();
     await p.getByRole('button', { name: action, exact: true }).click();
+    await p.getByRole('dialog').getByRole('button', { name: 'Confirm', exact: true }).click();
     await expect(p.getByRole('button', { name: action, exact: true })).toHaveCount(0);
   }
-  await expect(page.getByText(/Order: COMPLETED/)).toBeVisible();
+  await expect(page.getByText(/Order:\s*COMPLETED/)).toBeVisible();
   assert.equal(await Order.countDocuments({ status: 'COMPLETED', amountMinor: 12525 }), 1);
+  await page.goto(`${origin}/mine`);
+  await expect(page.getByRole('link', { name: 'View completed order' })).toBeVisible();
   await buyer.goto(`${origin}/account`);
   const activity = buyer.getByRole('region', { name: 'Marketplace activity' });
   await expect(activity.getByRole('heading', { name: 'Purchases' })).toBeVisible();
@@ -218,6 +235,7 @@ test('browser: verification, moderation, offline reservation and handoff on desk
   await expect(buyer.getByText('Status: OPEN', { exact: true })).toBeVisible();
   await buyer.getByRole('link', { name: 'Notifications', exact: true }).click();
   await expect(buyer.getByRole('link', { name: 'Open order' }).first()).toBeVisible();
+  await expect(buyer.getByText(/is now completed/i).first()).toBeVisible();
   await buyer.getByRole('button', { name: 'Mark all as read' }).click();
   await expect(buyer.getByText('Notifications marked as read.')).toBeVisible();
   await buyer.getByLabel('Show unread only').check();

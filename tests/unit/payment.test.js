@@ -2,7 +2,6 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHmac, randomBytes } from 'node:crypto';
 import { paymentConfig, validSignature } from '../../server/src/modules/payments/provider.js';
-import { anchor, position } from '../../server/src/cursors.js';
 const key = randomBytes(32);
 test('signed raw bytes are accepted only for the intended secret and unmodified message', () => {
   const bytes = Buffer.from('{"amount":123}\n'),
@@ -32,16 +31,4 @@ test('incomplete, mixed-secret, non-test and unbounded payment configurations fa
   ])
     assert.throws(() => paymentConfig({ ...base, ...override }));
   assert.equal(paymentConfig({}), null);
-});
-test('chat cursors are scoped to the authorized actor, conversation and direction', () => {
-  const scope = ['user-a', 'conversation-a', 'forward'],
-    encoded = anchor(key, scope, 12);
-  assert.equal(position(key, scope, encoded), 12);
-  for (const other of [
-    ['user-b', ...scope.slice(1)],
-    ['user-a', 'other', 'forward'],
-    ['user-a', 'conversation-a', 'older'],
-  ])
-    assert.throws(() => position(key, other, encoded));
-  assert.throws(() => position(key, scope, encoded + 'x'));
 });

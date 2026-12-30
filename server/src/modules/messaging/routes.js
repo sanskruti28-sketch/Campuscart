@@ -12,11 +12,13 @@ import {
   markRead,
   messageDTO,
   conversationDTO,
+  conversationDTOs,
   parse,
   objectId,
 } from './service.js';
 import { denied } from '../auth/service.js';
-import { anchor, position } from '../../cursors.js';
+import { pageQuery, pageMeta } from '../../lib/pagination.js';
+import { onSessionEvents } from '../../lib/sessionEvents.js';
 export function communicationRoutes(identity, config) {
   const router = Router();
   const authorize=(studentOnly)=>async (req, res, next) => {
@@ -42,57 +44,54 @@ export function communicationRoutes(identity, config) {
       result.replayed ? 200 : 201,
     );
   });
-  router.get('/conversations', async (req, res) =>
+  router.get('/conversations', async (req, res) => {
+    const { page, limit } = parse(
+      z.strictObject({ ...pageQuery }),
+      req.query,
+    );
+    const filter = { participantIds: req.actor.id };
+    const total = await Conversation.countDocuments(filter);
+    const rows = await Conversation.find(filter)
+      .sort({ lastMessageAt: -1, _id: -1 })
+      .skip((page - 1) * limit)
+      .limit(limit);
     send(
       res,
-      await Promise.all(
-        (
-          await Conversation.find({ participantIds: req.actor.id }).sort({ lastMessageAt: -1 }).limit(100)
-        ).map((c) => conversationDTO(c, req.actor)),
-      ),
-    ),
-  );
+      await conversationDTOs(rows, req.actor),
+      200,
+      pageMeta(page, limit, total),
+    );
+  });
   router.get('/conversations/:id', async (req, res) =>
     send(res, await conversationDTO(await conversationFor(req.actor, req.params.id), req.actor)),
   );
   router.get('/conversations/:id/messages', async (req, res) => {
     const c = await conversationFor(req.actor, req.params.id);
-    const { after, cursor, limit } = parse(
-      z
-        .strictObject({
-          after: z.string().max(1024).optional(),
-          cursor: z.string().max(1024).optional(),
-          limit: z.coerce.number().int().min(1).max(100).default(20),
-        })
-        .refine((x) => !(x.after !== undefined && x.cursor !== undefined)),
+    const { page, limit, beforeSequence } = parse(
+      z.strictObject({
+        page: z.coerce.number().int().min(1).default(1),
+        limit: z.coerce.number().int().min(1).max(100).default(20),
+        beforeSequence: z.coerce.number().int().positive().optional(),
+      }),
       req.query,
     );
-    const scope = (direction) => [req.actor.id, c.id, direction];
-    const filter = { conversationId: c.id };
-    if (after !== undefined) filter.sequence = { $gt: position(config.cursorKey, scope('forward'), after) };
-    if (cursor !== undefined) filter.sequence = { $lt: position(config.cursorKey, scope('older'), cursor) };
-    const docs = await Message.find(filter)
-        .sort({ sequence: after !== undefined ? 1 : -1 })
-        .limit(limit + 1),
-      rows = docs.slice(0, limit);
-    send(
-      res,
-      rows.map((m) => ({
-        ...messageDTO(m),
-        forwardAnchor: anchor(config.cursorKey, scope('forward'), m.sequence),
-      })),
-      200,
-      {
-        hasMore: docs.length > limit,
-        nextCursor:
-          docs.length > limit
-            ? anchor(config.cursorKey, scope(after ? 'forward' : 'older'), rows.at(-1).sequence)
-            : null,
-        forwardAnchor: rows.length
-          ? anchor(config.cursorKey, scope('forward'), Math.max(...rows.map((m) => m.sequence)))
-          : null,
-      },
-    );
+    const filter = {
+      conversationId: c.id,
+      ...(beforeSequence !== undefined && { sequence: { $lt: beforeSequence } }),
+    };
+    const total = await Message.countDocuments(filter);
+    const rows = await Message.find(filter)
+      .sort({ sequence: -1 })
+      .skip(beforeSequence !== undefined ? 0 : (page - 1) * limit)
+      .limit(limit);
+    rows.reverse();
+    send(res, rows.map(messageDTO), 200, {
+      page: beforeSequence !== undefined ? 1 : page,
+      limit,
+      total,
+      totalPages: Math.ceil(total / limit),
+      hasMore: beforeSequence !== undefined ? total > rows.length : page * limit < total,
+    });
   });
   router.post(
     '/conversations/:id/messages',
@@ -102,31 +101,44 @@ export function communicationRoutes(identity, config) {
       send(res, result.message, result.replayed ? 200 : 201);
     },
   );
-  router.put('/conversations/:id/read', async (req, res) =>
-    send(res, await markRead(req.actor, req.params.id, req.body.lastReadMessageId)),
-  );
+  router.put('/conversations/:id/read', async (req, res) => {
+    const body = parse(z.strictObject({ lastReadMessageId: objectId }), req.body);
+    send(res, await markRead(req.actor, req.params.id, body.lastReadMessageId));
+  });
   const note = (n) => ({
     id: n.id,
     type: n.type,
     title: n.title,
+    body: n.body ?? '',
     targetType: n.targetType,
     targetId: n.targetId,
     createdAt: n.createdAt,
     readAt: n.readAt,
   });
-  router.get('/me/notifications', async (req, res) =>
+  router.get('/me/notifications', async (req, res) => {
+    const query = parse(
+      z.strictObject({
+        unreadOnly: z.enum(['true', 'false']).optional(),
+        ...pageQuery,
+      }),
+      req.query,
+    );
+    const filter = {
+      userId: req.actor.id,
+      ...(query.unreadOnly === 'true' && { readAt: null }),
+    };
+    const total = await Notification.countDocuments(filter);
+    const rows = await Notification.find(filter)
+      .sort({ _id: -1 })
+      .skip((query.page - 1) * query.limit)
+      .limit(query.limit);
     send(
       res,
-      (
-        await Notification.find({
-          userId: req.actor.id,
-          ...(req.query.unreadOnly === 'true' && { readAt: null }),
-        })
-          .sort({ _id: -1 })
-          .limit(100)
-      ).map(note),
-    ),
-  );
+      rows.map(note),
+      200,
+      pageMeta(query.page, query.limit, total),
+    );
+  });
   router.get('/me/notifications/unread-count', async (req, res) =>
     send(res, { unreadCount: await Notification.countDocuments({ userId: req.actor.id, readAt: null }) }),
   );
@@ -152,7 +164,7 @@ export function communicationRoutes(identity, config) {
   });
   return router;
 }
-export function realtime(server, identity, origin) {
+export function realtime(server, identity, origin, { revalidateMs = 30000 } = {}) {
   const io = new Server(server, {
     maxHttpBufferSize: 16384,
     allowRequest: (req, cb) => cb(null, req.headers.origin === origin),
@@ -161,8 +173,10 @@ export function realtime(server, identity, origin) {
   const auth = (s) => identity.authenticate(s.handshake.auth.accessToken);
   io.use(async (s, next) => {
     try {
-      const { user } = await auth(s);
+      const { user, session } = await auth(s);
       s.data.userId = user.id;
+      s.data.sessionId = session.sessionId;
+      s.data.sessionExpiresAt = +session.expiresAt;
       next();
     } catch {
       next(Error('AUTH_REQUIRED'));
@@ -170,8 +184,15 @@ export function realtime(server, identity, origin) {
   });
   io.on('connection', (s) => {
     s.join(`user:${s.data.userId}`);
-    const timer = setInterval(() => auth(s).catch(() => s.disconnect(true)), 1000);
-    s.on('disconnect', () => clearInterval(timer));
+    if (s.data.sessionId) s.join(`session:${s.data.sessionId}`);
+    // Revalidate periodically instead of 1 Hz DB polling; immediate revocation also calls disconnect hooks.
+    const expiryDelay = Math.max(1000, Math.min(2147483647, (s.data.sessionExpiresAt ?? Date.now() + 600000) - Date.now()));
+    const expiryTimer = setTimeout(() => s.disconnect(true), expiryDelay);
+    const timer = setInterval(() => auth(s).catch(() => s.disconnect(true)), revalidateMs);
+    s.on('disconnect', () => {
+      clearTimeout(expiryTimer);
+      clearInterval(timer);
+    });
     let count = 0,
       start = Date.now();
     function listen(event, fn) {
@@ -216,14 +237,27 @@ export function realtime(server, identity, origin) {
     const p = event.payload;
     const n = await Notification.findOneAndUpdate(
       { userId: p.userId, dedupeKey: event.eventKey },
-      { $setOnInsert: { title: p.title, targetId: p.targetId, targetType: p.targetType, type: p.type } },
+      {
+        $setOnInsert: {
+          title: p.title,
+          body: p.body ?? '',
+          targetId: p.targetId,
+          targetType: p.targetType,
+          type: p.type,
+        },
+      },
       { upsert: true, returnDocument: 'after' },
     );
     const sockets = await io.in(`user:${p.userId}`).fetchSockets();
     for (const s of sockets) {
       try {
         const { user } = await auth(s);
-        s.emit('notification:new', { id: n.id, type: n.type, title: n.title });
+        s.emit('notification:new', {
+          id: n.id,
+          type: n.type,
+          title: n.title,
+          body: n.body ?? '',
+        });
         if (p.type === 'NEW_MESSAGE') {
           await conversationFor(user, p.targetId);
           s.emit('conversation:updated', { conversationId: p.targetId });
@@ -237,5 +271,12 @@ export function realtime(server, identity, origin) {
       }
     }
   }
-  return { io, notify };
+  const disconnectUser = (userId) => io.in(`user:${userId}`).disconnectSockets(true);
+  const disconnectSession = (sessionId) => io.in(`session:${sessionId}`).disconnectSockets(true);
+  const unsubscribe = onSessionEvents({
+    onUserRevoked: disconnectUser,
+    onSessionRevoked: disconnectSession,
+  });
+  io.engine.on('close', unsubscribe);
+  return { io, notify, disconnectUser, disconnectSession };
 }

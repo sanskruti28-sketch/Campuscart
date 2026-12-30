@@ -4,7 +4,7 @@ import { MongoMemoryReplSet } from 'mongodb-memory-server-core';
 import mongoose from 'mongoose';
 import request from 'supertest';
 import { connect, migrate, Category, verifyDatabase, Outbox } from '../../server/src/database.js';
-import { enqueue, dispatchOne } from '../../server/src/outbox.js';
+import { enqueue, dispatchOne } from '../../server/src/lib/outbox.js';
 import { createApp } from '../../server/src/app.js';
 
 test('replica set migrations, rollback, outbox claim and API health', async (t) => {
